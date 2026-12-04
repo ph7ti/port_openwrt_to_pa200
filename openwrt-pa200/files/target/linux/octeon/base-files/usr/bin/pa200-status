@@ -1,0 +1,123 @@
+#!/bin/sh
+# PA-200 Enterprise Firewall v3.0 — Live Hardware & Security Dashboard
+# SPDX-License-Identifier: MIT
+
+HW="/sys/bus/i2c/devices/0-002c"
+CPLD="/sys/kernel/pa200_cpld"
+
+fmt_temp() {
+	local raw="$1"
+	if [ -n "$raw" ] && [ "$raw" -eq "$raw" ] 2>/dev/null; then
+		printf "%d.%d C" $((raw / 1000)) $(( (raw % 1000) / 100 ))
+	else
+		printf "N/A"
+	fi
+}
+
+svc_state() {
+	local init="/etc/init.d/$1"
+	if [ ! -x "$init" ]; then
+		printf "not-installed"
+	elif pgrep -f "$2" >/dev/null 2>&1; then
+		printf "RUNNING"
+	else
+		printf "stopped"
+	fi
+}
+
+echo "================================================================"
+echo "  Palo Alto PA-200 — Enterprise Firewall Edition (v3.0)"
+echo "================================================================"
+
+# System & CPU
+echo "[System]"
+printf "  Kernel / Arch : %s (%s)\n" "$(uname -r)" "$(uname -m)"
+printf "  CPU Cores     : %s online | Load: %s\n" \
+	"$(cat /sys/devices/system/cpu/online 2>/dev/null || echo ?)" \
+	"$(cut -d' ' -f1-3 /proc/loadavg)"
+printf "  Uptime        : %s\n" "$(uptime | sed 's/^ *//;s/,  load.*//')"
+
+# Memory & ECC
+MEM_TOT=$(awk '/^MemTotal:/ {printf "%d", $2/1024}' /proc/meminfo)
+MEM_AVL=$(awk '/^MemAvailable:/ {printf "%d", $2/1024}' /proc/meminfo)
+CE=$(cat /sys/devices/system/edac/mc/mc0/ce_count 2>/dev/null || echo "N/A")
+UE=$(cat /sys/devices/system/edac/mc/mc0/ue_count 2>/dev/null || echo "N/A")
+printf "  Memory (ECC)  : %s MB available / %s MB total (EDAC CE=%s, UE=%s)\n" \
+	"$MEM_AVL" "$MEM_TOT" "$CE" "$UE"
+
+# Thermal & Dual Fan
+echo ""
+echo "[Thermal & Dual-Fan Cooling]"
+CPU_T=$(fmt_temp "$(cat "$HW/temp1_input" 2>/dev/null)")
+DIMM_STR=""
+idx=0
+for h in /sys/class/hwmon/hwmon*; do
+	[ "$(cat "$h/name" 2>/dev/null)" = "jc42" ] || continue
+	t=$(fmt_temp "$(cat "$h/temp1_input" 2>/dev/null)")
+	DIMM_STR="${DIMM_STR}DIMM${idx}=${t}  "
+	idx=$((idx + 1))
+done
+printf "  Temperatures  : CPU=%s  %s\n" "$CPU_T" "$DIMM_STR"
+F2_RPM=$(cat "$HW/fan2_input" 2>/dev/null || echo "N/A")
+F2_PWM=$(cat "$HW/pwm2" 2>/dev/null || echo "?")
+F1_RPM=$(cat "$HW/fan1_input" 2>/dev/null || echo "N/A")
+F1_MODE=$(uci -q get pa200_fan.main.fan1_mode || echo "auto")
+F2_MODE=$(uci -q get pa200_fan.main.mode || echo "auto")
+printf "  FAN2 (Primary): %s RPM (pwm2=%s, mode=%s)\n" "$F2_RPM" "$F2_PWM" "$F2_MODE"
+printf "  FAN1 (Aux DC) : %s RPM (fan1_mode=%s)\n" "$F1_RPM" "$F1_MODE"
+
+# Front-Panel CPLD LEDs
+if [ -d /sys/class/leds ]; then
+	LEDS_ON=""
+	for l in /sys/class/leds/pa200:*; do
+		[ -r "$l/brightness" ] || continue
+		[ "$(cat "$l/brightness" 2>/dev/null)" = "1" ] && LEDS_ON="${LEDS_ON}$(basename "$l" | sed 's/^pa200://') "
+	done
+	printf "  CPLD LEDs ON  : %s\n" "${LEDS_ON:-none}"
+fi
+
+# Network Interfaces & Wi-Fi
+echo ""
+echo "[Network & Mini-PCIe Wireless]"
+for iface in mgmt0 lan0 lan1 lan2 lan3; do
+	[ -d "/sys/class/net/$iface" ] || continue
+	st=$(cat "/sys/class/net/$iface/operstate" 2>/dev/null)
+	spd=$(cat "/sys/class/net/$iface/speed" 2>/dev/null)
+	[ -n "$spd" ] && [ "$spd" -gt 0 ] 2>/dev/null && spd="${spd}Mb" || spd="-"
+	ip4=$(ip -4 -o addr show dev "$iface" 2>/dev/null | awk '{print $4}' | tr '\n' ' ')
+	printf "  %-6s : %-4s %-6s %s\n" "$iface" "$st" "$spd" "${ip4:-bridge/no-ip}"
+done
+BR_IP=$(ip -4 -o addr show dev br-lan 2>/dev/null | awk '{print $4}' | tr '\n' ' ')
+[ -n "$BR_IP" ] && printf "  %-6s : up   bridge %s\n" "br-lan" "$BR_IP"
+if [ -d /sys/class/ieee80211/phy0 ]; then
+	WDEV=$(basename "$(readlink -f /sys/class/ieee80211/phy0/device 2>/dev/null)" 2>/dev/null)
+	printf "  Wi-Fi  : phy0 active (%s)\n" "${WDEV:-PCIe Port 0}"
+else
+	printf "  Wi-Fi  : no Mini-PCIe radio detected\n"
+fi
+
+# Firewall & Security Stack
+echo ""
+echo "[Firewall & Enterprise Services]"
+CT_CUR=$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || echo "0")
+CT_MAX=$(cat /proc/sys/net/netfilter/nf_conntrack_max 2>/dev/null || echo "0")
+printf "  Sessions (CT) : %s / %s active\n" "$CT_CUR" "$CT_MAX"
+printf "  banIP         : %-13s | Adblock      : %s\n" \
+	"$(uci -q get banip.global.ban_enabled | grep -q 1 && echo ENABLED || echo standby)" \
+	"$(uci -q get adblock.global.adb_enabled | grep -q 1 && echo ENABLED || echo standby)"
+printf "  MWAN3         : %-13s | SQM / CAKE   : %s\n" \
+	"$(svc_state mwan3 mwan3track)" \
+	"$(uci -q show sqm 2>/dev/null | grep -q "enabled='1'" && echo ENABLED || echo standby)"
+printf "  DoH Proxy     : %-13s | nlbwmon      : %s\n" \
+	"$(svc_state https-dns-proxy https-dns-proxy)" \
+	"$(svc_state nlbwmon nlbwmon)"
+printf "  FRR Routing   : %-13s | strongSwan   : %s\n" \
+	"$(svc_state frr zebra)" \
+	"$(svc_state swanctl charon)"
+printf "  OpenVPN       : %-13s | Tailscale    : %s\n" \
+	"$(svc_state openvpn openvpn)" \
+	"$(svc_state tailscale tailscaled)"
+printf "  collectd      : %-13s | Fan Daemon   : %s\n" \
+	"$(svc_state collectd collectd)" \
+	"$(svc_state pa200-fancontrol pa200-fancontrol)"
+echo "================================================================"

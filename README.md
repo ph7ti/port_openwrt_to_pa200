@@ -1,8 +1,8 @@
-# OpenWrt 24.10 for Palo Alto Networks PA-200
+# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall Edition (v3.0)
 
 > **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
 
-[![Project Version](https://img.shields.io/badge/Project-v2.0-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v2.0)
+[![Project Version](https://img.shields.io/badge/Project-v3.0%20Enterprise%20Firewall-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v3.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
 [![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)
@@ -24,8 +24,13 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
   - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
   - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
   - `lan1`, `lan2`, `lan3`: **Marvell 88E1240** (10/100/1000 SGMII) — LAN (`br-lan`, `192.168.1.1`)
+- **Enterprise Firewall v3.0 Security & Telemetry Suite ([Details](docs/ENTERPRISE_FIREWALL_V3.md)):**
+  - **Threat Intel & DNS Security:** `banIP` (GeoIP & threat blocklists over `nftables`), `Adblock` + `HTTPS DNS Proxy` (DoH), `conntrack` session inspection.
+  - **Multi-WAN & Dynamic Routing:** `mwan3` (multi-WAN load balancing & automatic failover across Ethernet + USB 4G/5G) and `FRR` (**BGP / OSPF / Zebra + `vtysh`**).
+  - **Complete VPN Suite:** **WireGuard** (+ LuCI), **OpenVPN** (+ LuCI), **IPsec IKEv2** (`strongswan-default`), and **Tailscale-ready** (`kmod-tun` + `ca-bundle`).
+  - **Visibility, QoS & HTTPS UI:** `https://192.168.1.1` (`luci-ssl` + Material theme), `LuCI Statistics` (`collectd` graphing PA-200 CPU/DIMM temps & `FAN1`/`FAN2` RPM via `lm-sensors`), `nlbwmon` per-IP bandwidth monitor, **SQM/CAKE** QoS, **`pa200-status`** CLI appliance health dashboard, `DDNS`, `WoL`, `SFTP`, `tcpdump`, `iperf3`, `mtr`, `htop`, `nano`, `curl`.
 - **Internal Mini-PCIe Slot (`PCIe Port 0`) Wi-Fi Ready:** Verified live on the PA-200's soldered Mini-PCIe slot (`358 RB` / `J5-1`) — includes `wpad-basic-mbedtls`, `iw`, `kmod-iwlwifi` (+ `iwl6000g2a` firmware for Intel Centrino 6205), `kmod-ath9k`, `kmod-ath10k` (`qca988x`), and `kmod-mt76x2` so you can add an internal Mini-PCIe Wi-Fi card + external antennas!
-- **Peripherals, VPN, QoS, Containers & USB Ready Out of the Box:** Silicon Image SiI3132 SATA II (`sata_sil24`), USB 2.0 host (`EHCI`/`OHCI` + USB storage `ext4`/`FAT32`/`exFAT`/`NTFS3`, USB 4G/5G tethering & Gigabit WAN failover `cdc_ether`/`rndis`/`r8152`/`ax88179`, USB-Serial console server `ftdi`/`cp210x`/`ch341`), I2C buses, X1226 RTC (`rtc0`), Octeon Watchdog, Hardware RNG, LuCI Web UI, **WireGuard** (+ LuCI), **OpenVPN** (+ LuCI), **Tailscale-ready** (`kmod-tun` + `ca-bundle`), **SQM/CAKE** QoS (+ LuCI), **LXC container-ready** (cgroups/namespaces/`veth`/`macvlan`/`br-netfilter`), **Enterprise Networking** (IPsec/GRE/VXLAN/LACP bonding/`conntrack-netlink`/`nft-tproxy`/`nft-bridge`), and `sysupgrade` support.
+- **Peripherals, Containers & Versatile USB:** Silicon Image SiI3132 SATA II (`sata_sil24`), USB 2.0 host (`EHCI`/`OHCI` + USB storage `ext4`/`FAT32`/`exFAT`/`NTFS3`, USB 4G/5G tethering & Gigabit WAN failover `cdc_ether`/`rndis`/`r8152`/`ax88179`, USB-Serial console server `ftdi`/`cp210x`/`ch341`), I2C buses, X1226 RTC (`rtc0`), Octeon Watchdog, Hardware RNG, **LXC container-ready** (all 9 cgroup controllers, namespaces, `veth`, `macvlan`, `br-netfilter`), LACP bonding/GRE/VXLAN/`nft-tproxy`/`nft-bridge`, and fixed `sysupgrade`.
 
 ---
 
@@ -69,6 +74,7 @@ sudo make flash DEV=/dev/sdX
 | [User Guide (English)](docs/en/GUIDE.md) | Step-by-step tutorial from opening the chassis to first boot, LuCI, SSH & reverting |
 | [Guia de Uso (Português)](docs/pt/GUIA.md) | Tutorial passo a passo completo em português (abertura do chassi até o primeiro uso) |
 | [Guía de Uso (Español)](docs/es/GUIA.md) | Tutorial paso a paso completo en español (apertura del chasis hasta el primer uso) |
+| [Enterprise Firewall v3.0](docs/ENTERPRISE_FIREWALL_V3.md) | Complete v3.0 security stack (`banIP`, `Adblock`, `DoH`, `MWAN3`, `FRR`, `strongSwan`, `nlbwmon`, `collectd`, `pa200-status`) |
 | [Technical Details](docs/TECHNICAL_DETAILS.md) | Deep dive into everything modified (DTS, SMP, `mem=` fix, `sata_sil24`, W83792G fan PWM, CPLD LEDs, power tuning) |
 | [Hardware Findings](docs/HARDWARE_FINDINGS.md) | Complete board reverse engineering, chip BOM, photos, MDIO/I2C/CPLD/MTD maps & 8 GB RAM upgrade |
 | [PA-220 Feasibility Study (On Hold)](docs/PA220_FEASIBILITY.md) | Hardware comparison and OpenWrt feasibility analysis for the quad-core CN7130 Palo Alto PA-220 |

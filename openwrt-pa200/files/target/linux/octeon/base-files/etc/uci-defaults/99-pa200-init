@@ -5,7 +5,22 @@ grep -q "paloalto,pa-200" /proc/device-tree/compatible 2>/dev/null || exit 0
 
 /etc/init.d/pa200-fancontrol enable
 
-# Protect custom PA-200 base-files (01_network, 01_leds, pa200-fancontrol) from opkg upgrade
+# Protect custom PA-200 base-files (01_network, 01_leds, pa200-fancontrol, pa200-status) from opkg upgrade
 opkg flag hold base-files 2>/dev/null || true
+
+# Enable collectd hardware sensor & conntrack graphs in LuCI Statistics out of the box
+if [ -f /etc/config/luci_statistics ]; then
+	uci -q set luci_statistics.collectd_sensors.enable='1'
+	uci -q set luci_statistics.collectd_conntrack.enable='1'
+	uci -q set luci_statistics.collectd_cpu.enable='1'
+	uci -q set luci_statistics.collectd_memory.enable='1'
+	uci -q set luci_statistics.collectd_interface.enable='1'
+	uci -q set luci_statistics.collectd_load.enable='1'
+	uci -q commit luci_statistics
+fi
+
+# Keep threat-blocking / multi-WAN services installed in safe standby until admin configures WAN/LAN
+[ -f /etc/config/banip ] && { uci -q set banip.global.ban_enabled='0'; uci -q commit banip; }
+[ -f /etc/config/adblock ] && { uci -q set adblock.global.adb_enabled='0'; uci -q commit adblock; }
 
 exit 0
