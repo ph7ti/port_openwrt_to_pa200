@@ -1,5 +1,5 @@
 #!/bin/sh
-# PA-200 Enterprise Firewall v3.0 — Live Hardware & Security Dashboard
+# PA-200 Enterprise Firewall v3.1 (NGFW/SOC) — Live Hardware & Security Dashboard
 # SPDX-License-Identifier: MIT
 
 HW="/sys/bus/i2c/devices/0-002c"
@@ -16,9 +16,12 @@ fmt_temp() {
 
 svc_state() {
 	local init="/etc/init.d/$1"
+	local proc="$2"
 	if [ ! -x "$init" ]; then
 		printf "not-installed"
-	elif pgrep -f "$2" >/dev/null 2>&1; then
+	elif pidof "$proc" >/dev/null 2>&1; then
+		printf "RUNNING"
+	elif ps w 2>/dev/null | grep -E "[[:space:]]/bin/sh[[:space:]].*/${proc}([[:space:]]|\$)" | grep -qv grep; then
 		printf "RUNNING"
 	else
 		printf "stopped"
@@ -26,7 +29,7 @@ svc_state() {
 }
 
 echo "================================================================"
-echo "  Palo Alto PA-200 — Enterprise Firewall Edition (v3.0)"
+echo "  Palo Alto PA-200 — Enterprise Firewall Edition (v3.1 NGFW)"
 echo "================================================================"
 
 # System & CPU
@@ -120,4 +123,24 @@ printf "  OpenVPN       : %-13s | Tailscale    : %s\n" \
 printf "  collectd      : %-13s | Fan Daemon   : %s\n" \
 	"$(svc_state collectd collectd)" \
 	"$(svc_state pa200-fancontrol pa200-fancontrol)"
+echo ""
+echo "[NGFW / SOC Security Suite (v3.1)]"
+printf "  Snort 3 (IPS) : %-13s | CrowdSec     : %s\n" \
+	"$(svc_state snort snort)" \
+	"$(svc_state crowdsec crowdsec)"
+printf "  Netifyd (DPI) : %-13s | addrwatch    : %s\n" \
+	"$(svc_state netifyd netifyd)" \
+	"$(svc_state addrwatch addrwatch)"
+printf "  Unbound DNSSEC: %-13s | PBR Routing  : %s\n" \
+	"$(svc_state unbound unbound)" \
+	"$(uci -q get pbr.config.enabled | grep -q 1 && echo ENABLED || echo standby)"
+printf "  HAProxy       : %-13s | HA (VRRP)    : %s\n" \
+	"$(svc_state haproxy haproxy)" \
+	"$(svc_state keepalived keepalived)"
+printf "  SIEM (rsyslog): %-13s | NetFlow      : %s\n" \
+	"$(svc_state rsyslog rsyslogd)" \
+	"$(svc_state softflowd softflowd)"
+printf "  SNMP (NOC)    : %-13s | vnStat2      : %s\n" \
+	"$(svc_state snmpd snmpd)" \
+	"$(svc_state vnstat vnstatd)"
 echo "================================================================"

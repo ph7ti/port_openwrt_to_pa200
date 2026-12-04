@@ -1,8 +1,8 @@
-# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall Edition (v3.0)
+# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall & NGFW Edition (v3.1)
 
 > **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
 
-[![Project Version](https://img.shields.io/badge/Project-v3.0%20Enterprise%20Firewall-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v3.0)
+[![Project Version](https://img.shields.io/badge/Project-v3.1%20NGFW%20%2F%20SOC-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v3.1)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
 [![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)
@@ -24,11 +24,11 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
   - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
   - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
   - `lan1`, `lan2`, `lan3`: **Marvell 88E1240** (10/100/1000 SGMII) — LAN (`br-lan`, `192.168.1.1`)
-- **Enterprise Firewall v3.0 Security & Telemetry Suite ([Details](docs/ENTERPRISE_FIREWALL_V3.md)):**
-  - **Threat Intel & DNS Security:** `banIP` (GeoIP & threat blocklists over `nftables`), `Adblock` + `HTTPS DNS Proxy` (DoH), `conntrack` session inspection.
-  - **Multi-WAN & Dynamic Routing:** `mwan3` (multi-WAN load balancing & automatic failover across Ethernet + USB 4G/5G) and `FRR` (**BGP / OSPF / Zebra + `vtysh`**).
-  - **Complete VPN Suite:** **WireGuard** (+ LuCI), **OpenVPN** (+ LuCI), **IPsec IKEv2** (`strongswan-default`), and **Tailscale-ready** (`kmod-tun` + `ca-bundle`).
-  - **Visibility, QoS & HTTPS UI:** `https://192.168.1.1` (`luci-ssl` + Material theme), `LuCI Statistics` (`collectd` graphing PA-200 CPU/DIMM temps & `FAN1`/`FAN2` RPM via `lm-sensors`), `nlbwmon` per-IP bandwidth monitor, **SQM/CAKE** QoS, **`pa200-status`** CLI appliance health dashboard, `DDNS`, `WoL`, `SFTP`, `tcpdump`, `iperf3`, `mtr`, `htop`, `nano`, `curl`.
+- **Enterprise Firewall & NGFW/SOC Suite v3.1 ([Details](docs/ENTERPRISE_FIREWALL_V3.md)):**
+  - **NGFW Threat Prevention & DPI (New in v3.1):** **Snort 3** (`3.13.2` IDS/IPS with LuaJIT + DAQ3 `afpacket`/`nfq` + `kmod-nft-queue`), **CrowdSec** (`1.6.2` behavioral IPS + `crowdsec-firewall-bouncer` + LuCI), **Netifyd** (`4.4.7` / `nDPI 4.6` L7 App-ID DPI — 0.1% CPU / 19 MB RAM live!), and **addrwatch + arp-scan** (ARP spoofing & rogue MAC detection).
+  - **Threat Intel, DNSSEC & Routing Policies:** `banIP` (GeoIP & threat blocklists over `nftables`), `Adblock` + `HTTPS DNS Proxy` (DoH), **Unbound** recursive DNSSEC/DoT (+ LuCI, pre-configured on port `5353` standby), **PBR** Policy-Based Routing (+ LuCI), **ACME** Let's Encrypt TLS (+ LuCI), **HAProxy 3.0 LTS**, `mwan3` Multi-WAN, and `FRR` (**BGP / OSPF / Zebra + `vtysh`**).
+  - **Complete VPN Suite:** **WireGuard** (+ LuCI), **OpenVPN** (+ LuCI), **IPsec IKEv2** (`strongSwan 5.9` + **`luci-app-strongswan-swanctl`**), and **Tailscale-ready** (`kmod-tun` + `ca-bundle`).
+  - **SOC Telemetry, HA & HTTPS UI:** `https://192.168.1.1` (`luci-ssl` + Material theme), **Keepalived** HA VRRP (+ LuCI), **rsyslog** (SIEM forwarding), **softflowd** (NetFlow/IPFIX), **SNMPv3** (`snmpd-ssl` + LuCI), **vnStat2** (+ LuCI), **Watchcat** (+ LuCI), `LuCI Statistics` (`collectd` + `lm-sensors`), `nlbwmon`, **SQM/CAKE**, **`pa200-status`** CLI appliance dashboard, `DDNS`, `WoL`, `SFTP`, `tcpdump`, `iperf3`, `mtr`, `htop`, `nano`, `curl`.
 - **Internal Mini-PCIe Slot (`PCIe Port 0`) Wi-Fi Ready:** Verified live on the PA-200's soldered Mini-PCIe slot (`358 RB` / `J5-1`) — includes `wpad-basic-mbedtls`, `iw`, `kmod-iwlwifi` (+ `iwl6000g2a` firmware for Intel Centrino 6205), `kmod-ath9k`, `kmod-ath10k` (`qca988x`), and `kmod-mt76x2` so you can add an internal Mini-PCIe Wi-Fi card + external antennas!
 - **Peripherals, Containers & Versatile USB:** Silicon Image SiI3132 SATA II (`sata_sil24`), USB 2.0 host (`EHCI`/`OHCI` + USB storage `ext4`/`FAT32`/`exFAT`/`NTFS3`, USB 4G/5G tethering & Gigabit WAN failover `cdc_ether`/`rndis`/`r8152`/`ax88179`, USB-Serial console server `ftdi`/`cp210x`/`ch341`), I2C buses, X1226 RTC (`rtc0`), Octeon Watchdog, Hardware RNG, **LXC container-ready** (all 9 cgroup controllers, namespaces, `veth`, `macvlan`, `br-netfilter`), LACP bonding/GRE/VXLAN/`nft-tproxy`/`nft-bridge`, and fixed `sysupgrade`.
 

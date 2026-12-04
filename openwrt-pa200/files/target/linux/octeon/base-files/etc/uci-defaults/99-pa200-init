@@ -19,8 +19,25 @@ if [ -f /etc/config/luci_statistics ]; then
 	uci -q commit luci_statistics
 fi
 
-# Keep threat-blocking / multi-WAN services installed in safe standby until admin configures WAN/LAN
+# Keep threat-blocking / NGFW / port-conflicting services installed in safe standby until admin configures them
 [ -f /etc/config/banip ] && { uci -q set banip.global.ban_enabled='0'; uci -q commit banip; }
 [ -f /etc/config/adblock ] && { uci -q set adblock.global.adb_enabled='0'; uci -q commit adblock; }
+[ -f /etc/config/snort ] && { uci -q set snort.snort.enabled='0'; uci -q commit snort; }
+[ -f /etc/config/pbr ] && { uci -q set pbr.config.enabled='0'; uci -q commit pbr; }
+[ -f /etc/config/unbound ] && {
+	uci -q set unbound.ub_main.enabled='0'
+	uci -q set unbound.ub_main.listen_port='5353'
+	uci -q commit unbound
+}
+# Pre-configure CrowdSec data_dir/db_path in config.yaml so cscli works immediately on first use
+if [ -f /etc/crowdsec/config.yaml ]; then
+	mkdir -p /srv/crowdsec/data /etc/crowdsec/hub /var/etc/crowdsec
+	sed -i "s|^\([[:space:]]*data_dir:[[:space:]]*\).*|\1/srv/crowdsec/data|" /etc/crowdsec/config.yaml
+	sed -i "s|^\([[:space:]]*db_path:[[:space:]]*\).*|\1/srv/crowdsec/data/crowdsec.db|" /etc/crowdsec/config.yaml
+fi
+
+for svc in haproxy keepalived rsyslog softflowd snmpd snort crowdsec crowdsec-firewall-bouncer addrwatch; do
+	[ -x "/etc/init.d/$svc" ] && "/etc/init.d/$svc" disable 2>/dev/null || true
+done
 
 exit 0
