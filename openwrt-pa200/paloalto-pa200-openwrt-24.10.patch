@@ -27,7 +27,7 @@ index 923e382..ba0eab3 100644
  	esac
  
 diff --git a/target/linux/octeon/base-files/lib/upgrade/platform.sh b/target/linux/octeon/base-files/lib/upgrade/platform.sh
-index b8a8567..c6a4f24 100755
+index b8a8567..2971ca3 100755
 --- a/target/linux/octeon/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/octeon/base-files/lib/upgrade/platform.sh
 @@ -62,6 +62,9 @@ platform_copy_config() {
@@ -40,7 +40,7 @@ index b8a8567..c6a4f24 100755
  	esac
  }
  
-@@ -84,28 +87,34 @@ platform_do_flash() {
+@@ -84,28 +87,36 @@ platform_do_flash() {
  		echo "flashing Itus Kernel to /boot/$kernel (/dev/mmblk1p1)"
  		tar -Oxf $tar_file "$board_dir/kernel" > /boot/$kernel
  	else
@@ -52,8 +52,10 @@ index b8a8567..c6a4f24 100755
 -				fw_setenv bootcmd 'usb start; ext2load usb 0:1 $loadaddr vmlinux.64; bootoctlinux $loadaddr coremask=f endbootargs rootfstype=squashfs rootwait root=PARTUUID='"${rootpartuuid}"
 +		if [ "${board}" = "paloalto,pa-200" ]; then
 +			mount -t ext3 "${kernel}" /boot
-+			echo "flashing PA-200 kernel to /boot/vmlinux.oct2-mp"
-+			tar xf $tar_file $board_dir/kernel -O > /boot/vmlinux.oct2-mp
++			mkdir -p /boot/boot
++			echo "flashing PA-200 kernel to /boot/boot/vmlinux.oct2-mp"
++			tar xf $tar_file $board_dir/kernel -O > /boot/boot/vmlinux.oct2-mp
++			chmod 755 /boot/boot/vmlinux.oct2-mp
 +		else
 +			if [ "${board}" = "cisco,vedge1000" ]; then
 +				local rootpartuuid
@@ -93,7 +95,7 @@ index b8a8567..c6a4f24 100755
  	fi
  
  	echo "flashing rootfs to ${rootfs}"
-@@ -133,7 +142,8 @@ platform_do_upgrade() {
+@@ -133,7 +144,8 @@ platform_do_upgrade() {
  		kernel=/dev/mmcblk0p1
  		;;
  	erlite|\
@@ -103,7 +105,7 @@ index b8a8567..c6a4f24 100755
  		kernel=/dev/sda1
  		;;
  	itus,shield-router)
-@@ -166,7 +176,8 @@ platform_check_image() {
+@@ -166,7 +178,8 @@ platform_check_image() {
  	ubnt,edgerouter-4 | \
  	ubnt,edgerouter-6p | \
  	ubnt,usg | \
