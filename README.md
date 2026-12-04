@@ -21,7 +21,7 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
   - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
   - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
   - `lan1`, `lan2`, `lan3`: **Marvell 88E1240** (10/100/1000 SGMII) — LAN (`br-lan`, `192.168.1.1`)
-- **Peripherals & VPN/QoS Ready Out of the Box:** Silicon Image SiI3132 SATA II (`sata_sil24`), USB 2.0 host (`EHCI`/`OHCI` + USB storage `ext4`/`FAT32`/`exFAT`), I2C buses, Intersil/Xicor X1226 RTC (`rtc0`), Octeon Watchdog, Hardware RNG, LuCI Web UI, **WireGuard** (+ LuCI), **OpenVPN** (+ LuCI), **Tailscale-ready** (`kmod-tun` + `ca-bundle`), **SQM/CAKE** QoS (+ LuCI), and `sysupgrade` support.
+- **Peripherals, VPN, QoS, Containers & USB Ready Out of the Box:** Silicon Image SiI3132 SATA II (`sata_sil24`), USB 2.0 host (`EHCI`/`OHCI` + USB storage `ext4`/`FAT32`/`exFAT`/`NTFS3`, USB 4G/5G tethering & Gigabit WAN failover `cdc_ether`/`rndis`/`r8152`/`ax88179`, USB-Serial console server `ftdi`/`cp210x`/`ch341`), I2C buses, X1226 RTC (`rtc0`), Octeon Watchdog, Hardware RNG, LuCI Web UI, **WireGuard** (+ LuCI), **OpenVPN** (+ LuCI), **Tailscale-ready** (`kmod-tun` + `ca-bundle`), **SQM/CAKE** QoS (+ LuCI), **LXC container-ready** (cgroups/namespaces/`veth`/`macvlan`/`br-netfilter`), **Enterprise Networking** (IPsec/GRE/VXLAN/LACP bonding/`conntrack-netlink`/`nft-tproxy`/`nft-bridge`), and `sysupgrade` support.
 
 ---
 
