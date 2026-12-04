@@ -55,8 +55,11 @@ PCIe Port 0 is unpopulated (timeout on boot); PCIe Port 1 (x1, Gen1) connects to
 ### 3. True 5-Port Direct PHY Architecture (No Proprietary Switch ASIC!)
 U-Boot and OpenWrt see all 5 front RJ-45 ports directly as independent Linux network interfaces (`mgmt0` + `lan0`–`lan3`), backed by standard off-the-shelf PHYs (**Broadcom BCM5241** on `smi1 @ 0` and **Marvell 88E1240** Quad SGMII on `smi0 @ 0..3`). There is no locked-down proprietary switch chip to reverse engineer!
 
-### 4. Unpopulated Expansion Footprints
-Next to the SATA connector ([20261203_160858.jpg](../pictures/20261203_160858.jpg)), the PCB contains unpopulated footprints for a CompactFlash / mSATA / Mini-PCIe connector (`358 RB`, `J5-1`, `J5-2`) corresponding to U-Boot's `Bus 0 (CF Card): not available` message.
+### 4. Active Internal Mini-PCIe Expansion Slot (`358 RB` / `J5-1`, PCIe Port 0 Confirmed!)
+Next to the SATA connector ([20261203_160858.jpg](../pictures/20261203_160858.jpg)), the PA-200 motherboard features a **soldered, powered, fully functional 52-pin Mini-PCIe slot (`358 RB`)** with a half-height retention clip (`J5-1`) and full-height mounting pads (`J5-2`):
+- **Bus routing (verified live!):** Connected directly to **CN6320 PCIe Port 0** (`bus 0000:01`, x1, Gen1 2.5 GT/s, 64-bit BAR, MSI supported) — **not** SATA/mSATA.
+- **Verified hardware:** Installing an **Intel Centrino Advanced-N 6205** (`8086:0085`, half-height Mini-PCIe) brings up `PCIe: Port 0 link active, 1 lanes, speed gen1` in both U-Boot and Linux 6.6!
+- **Expansion possibilities:** Supports Mini-PCIe Wi-Fi cards (**Intel `iwlwifi`**, **Atheros `ath9k`/`ath10k`**, **MediaTek `mt76x2`** — note Intel Centrino restricts 5 GHz AP mode in firmware, while Atheros/MediaTek cards support full dual-band 2.4 + 5 GHz AP mode), extra PCIe NICs, or other PCIe x1 Mini-PCIe peripherals. *(mSATA SSDs are not compatible because the slot carries PCIe lanes, not SATA.)*
 
 ---
 
