@@ -145,6 +145,9 @@ Reading `CVMX_MIO_BOOT_REG_CFGX(2)` revealed that U-Boot maps the CPLD on **Boot
 - Our kernel driver exposes all 11 LEDs as standard **`/sys/class/leds/pa200:*`** devices (spinlock-protected) while keeping `RESET_CTRL` (offset 2) and `PW_SHUTDOWN` (offset 6) strictly read-only.
 - Boot sequence: kernel initializes `PWR` green + `STATUS` amber (`0x41`); once OpenWrt userspace finishes booting (`etc/board.d/01_leds`), `STATUS` switches to **solid green**; `pa200-fancontrol` dynamically maintains `FAN` (green/red), `TEMP` (green/amber), and `ALARM` (red on fault). All 11 LEDs are also configurable in LuCI (`System → LED Configuration`).
 
+### 4. ECC DDR3 EDAC Fix (`patches-6.6/412-pa200-edac-lmc-grain.patch`)
+The PA-200 uses **ECC DDR3 memory**, monitored by Cavium's `octeon_lmc_edac` driver. Upstream Linux 6.6 leaves `mci->dimms[0]->grain = 0`, causing `drivers/edac/edac_mc.c` to print a noisy `WARN_ON_ONCE(!e->grain)` stack trace on the first corrected single-bit ECC error. Initializing `mci->dimms[0]->grain = 8` (64-bit ECC bus width) keeps ECC logging clean and warning-free.
+
 ---
 
 ## 5. OpenWrt Userland Integration
@@ -152,7 +155,7 @@ Reading `CVMX_MIO_BOOT_REG_CFGX(2)` revealed that U-Boot maps the CPLD on **Boot
 - **`base-files/lib/preinit/01_sysinfo`:** Palo Alto's custom `CVMX_BOARD_TYPE_MERLIN` shares the same numeric enum ID as `CVMX_BOARD_TYPE_UBNT_E200`. Returning early on `"paloalto,pa-200"*` lets OpenWrt's generic Device Tree sysinfo handler set `/tmp/sysinfo/board_name` = `paloalto,pa-200` and `model` = `Palo Alto Networks PA-200`.
 - **`base-files/etc/board.d/01_network`:** Configures `mgmt0 lan1 lan2 lan3` as `br-lan` (`192.168.1.1/24` with DHCP + LuCI) and `lan0` as `wan` (DHCP).
 - **`base-files/etc/board.d/01_leds`:** Switches `pa200:green:status` ON and `pa200:amber:status` OFF once OpenWrt finishes booting.
-- **`base-files/etc/config/pa200_fan` + `etc/init.d/pa200-fancontrol` + `usr/sbin/pa200-fancontrol`:** Automatic thermal fan speed & `FAN`/`TEMP`/`ALARM` LED controller, enabled automatically via `etc/uci-defaults/99-pa200-init`.
+- **`base-files/etc/config/pa200_fan` + `etc/init.d/pa200-fancontrol` + `usr/sbin/pa200-fancontrol`:** Automatic thermal fan speed & `FAN`/`TEMP`/`ALARM` LED controller, enabled automatically via `etc/uci-defaults/99-pa200-init` (which also pins `opkg flag hold base-files` so `opkg upgrade` cannot overwrite PA-200 board files).
 - **`base-files/lib/upgrade/platform.sh`:** Adds `paloalto,pa-200` support so `sysupgrade` writes the new kernel to `/dev/sda1` (`/boot/vmlinux.oct2-mp`, `ext3`) and rootfs to `/dev/sda2`.
 - **`image/Makefile`:** Adds `Device/paloalto_pa200` with `KERNEL := kernel-bin | strip-kernel | patch-cmdline | append-dtb-elf` and preinstalls `blkid`, `ethtool`, `i2c-tools`, `kmod-of-mdio`, `mdio-tools`, `pciutils`, and `sfdisk`.
 
@@ -171,3 +174,6 @@ Reading `CVMX_MIO_BOOT_REG_CFGX(2)` revealed that U-Boot maps the CPLD on **Boot
    - Most retired PA-200 units have a depleted CR1220 coin cell (`rtc-x1205 0-006f: power failure detected`). Replacing the CR1220 cell lets the RTC keep time across power cycles.
 5. **Serial console speed:**
    - Fixed at `9600 8-N-1` to match stock U-Boot; verbose kernel logs take a few extra seconds to print at 9600 baud (completely normal).
+6. **`opkg` packages & kernel modules (`kmod-*`):**
+   - All pure-userspace `mips64_octeonplus` packages (`htop`, `nano`, `tcpdump`, `iperf3`, `curl`, `luci-app-*`, etc.) install normally via `opkg update && opkg install <pkg>`.
+   - Because this port uses a custom-compiled kernel (`CONFIG_SATA_SIL24=y`, PA-200 patches, `NO_HZ_IDLE`), its kernel vermagic differs from official `downloads.openwrt.org` `kmods`. Consequently, `opkg list-upgradable` may report unresolved `kmod-*` dependencies for legacy `firewall`/`libnetfilter-conntrack3` (harmless — OpenWrt already uses `firewall4`/nftables), and `base-files` is pinned via `opkg flag hold base-files`. To add extra `kmod-*` modules (e.g., WireGuard or USB storage), select them via `make menuconfig && make build`.

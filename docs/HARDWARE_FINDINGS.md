@@ -15,7 +15,7 @@ Complete hardware documentation collected from physical teardown ([pictures/](..
 | **PCB / ODM Markings** | `B930A403AB3B800821 MADE IN TAIWAN`, sticker `(R)COB-B800-3501 101` / `BIOS:V1.1.0.B0` |
 | **SoC / CPU** | Cavium **OCTEON II CN6320-AAP pass 2.2** (MIPS64r2 big-endian, CPU rev `000d900a`) |
 | **Clocks** | Core `800 MHz`, IO `800 MHz`, DDR `666 MHz` (`1332 MT/s`) |
-| **RAM** | **2× full-size DDR3 DIMM slots** (`J9`, `J10`). Ships with 1× 4 GB Virtium DDR3 (Micron `D9PFJ`). **Tested and working with 2× 4 GB = 8 GB (8192 MB)!** |
+| **RAM** | **2× full-size ECC DDR3 DIMM slots** (`J9`, `J10`, hardware ECC monitored by `octeon_lmc_edac`). Ships with 1× 4 GB Virtium ECC DDR3 (Micron `D9PFJ`). **Tested and working with 2× 4 GB = 8 GB (8192 MB)!** |
 | **Bootloader** | `U-Boot 4.1.6.0-7` (Apr 18 2012) stored in 8 MiB parallel CFI NOR Flash |
 | **Storage** | 2.5" SATA SSD — stock: `Virtium StorFly VSFA25RC016G-201` (16 GB / 14.84 GiB, LBA48) |
 | **Console** | Front RJ-45 (`Amphenol`), RS-232 (`9600 8-N-1`, no flow control), `ttyS0` @ `0x1180000000800` |
