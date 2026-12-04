@@ -138,7 +138,8 @@ Stock U-Boot leaves the Winbond `W83792G` FAN2 pre-scale register (`0x82`) at `0
   - `pwm2 = 112` → **~3,650 RPM**
   - `pwm2 = 160` → **~3,924 RPM**
   - `pwm2 = 240` → **~4,115 RPM** (100% full speed)
-- Because W83792G's `temp2` and `temp3` inputs are unconnected (`-30.5 °C`) while the CPU thermistor is on `temp1` (`~50 °C`), our lightweight UCI service (`/etc/init.d/pa200-fancontrol`, `/etc/config/pa200_fan`) monitors **CPU `temp1` + both DDR3 DIMM `jc42` sensors**, applies 2 °C downward hysteresis, sets `fan2_div = 8`, drives the `FAN`/`TEMP`/`ALARM` LEDs, and enforces an unconditional **100% fail-safe** on exit or sensor failure.
+- **Auxiliary 2nd Fan Header (`FAN1` / `Q23`, next to DDR3 `J10`):** Unlike `FAN2` (PWM mode), the PA-200's second 3-pin fan header is wired to `W83792G` **`FAN1` / `PWM1`** (reg `0x81`) and **only spins in DC mode (`pwm1_mode = 0`)** — U-Boot's default `0x8f` (PWM mode) leaves it off! `pa200-fancontrol` supports `FAN1` natively via UCI (`fan1_mode`: `auto` thermal boost ≥ `fan1_on_temp`, `always` continuous cooling, or `off` with critical fail-safe).
+- Because W83792G's `temp2` and `temp3` inputs are unconnected (`-30.5 °C`) while the CPU thermistor is on `temp1` (`~50 °C`), our lightweight UCI service (`/etc/init.d/pa200-fancontrol`, `/etc/config/pa200_fan`) monitors **CPU `temp1` + both DDR3 DIMM `jc42` sensors**, applies 2 °C downward hysteresis, sets `fan1_div = 8` and `fan2_div = 8`, drives the `FAN`/`TEMP`/`ALARM` LEDs, and enforces an unconditional **100% fail-safe** on both fans on exit or sensor failure.
 
 ### 3. Lattice `LCMXO640C` CPLD LED Driver (`patches-6.6/410-pa200-smp-and-bootbus.patch`)
 Reading `CVMX_MIO_BOOT_REG_CFGX(2)` revealed that U-Boot maps the CPLD on **Bootbus CS2 at physical `0x1b040000`** (8-bit, 64 KiB). Live bit testing mapped all 11 implemented LED bits across `LED_CTRL0` (offset 3, `0x7f`) and `LED_CTRL1` (offset 4, `0x0f`).

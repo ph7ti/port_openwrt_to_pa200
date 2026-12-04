@@ -81,7 +81,7 @@ Next to the SATA connector ([20261203_160858.jpg](../pictures/20261203_160858.jp
 
 ### I2C Bus 0 (`twsi0`, `0x1180000001000`)
 - `0x18`, `0x19`: DDR3 DIMM 0 & DIMM 1 JEDEC JC42.4 thermal sensors (`jc42`, ~38–43 °C)
-- `0x2c`: **Winbond `W83792G`** hardware monitor (`w83792d`, vendor `0x5c`, chip `0x7a`) — CPU temp on `temp1_input` (~50 °C), chassis fan tach on `fan2_input` (`fan2_div=8`), 3-wire fan PWM on `pwm2` (reg `0x83`; requires FAN2 pre-scale reg `0x82 = 0xff` for ~23 Hz smooth control from **2,721 to 4,115 RPM**!)
+- `0x2c`: **Winbond `W83792G`** hardware monitor (`w83792d`, vendor `0x5c`, chip `0x7a`) — CPU temp on `temp1_input` (~49–51 °C); **primary fan (`Q10`)** on `fan2_input` / `pwm2` (PWM mode `pwm2_mode=1`, reg `0x82 = 0xff` ~23 Hz for smooth **2,721–4,115 RPM**); **auxiliary 2nd fan header (`Q23`, near DDR3 slot `J10`)** on `fan1_input` / `pwm1` (**requires DC mode `pwm1_mode=0`**, reg `0x81 = 0x0f`, ~4,100–4,300 RPM ON / `0x00` OFF!)
 - `0x30`, `0x31`: DDR3 DIMM SPD write-protect
 - `0x48`: `W83792G` internal I2C subclient
 - `0x50`, `0x51`: DDR3 DIMM 0 & DIMM 1 SPD EEPROMs

@@ -1,6 +1,8 @@
 #!/bin/sh
-# Thermal fan speed & health LED controller for Palo Alto Networks PA-200
-# Controls Winbond W83792G (I2C-0 0x2c) PWM2 and Lattice CPLD FAN/TEMP/ALARM LEDs
+# Thermal dual-fan speed & health LED controller for Palo Alto Networks PA-200
+# - FAN2 (primary, Q10): Winbond W83792G PWM2 (PWM mode, reg 0x82=0xff ~23 Hz, 2720-4115 RPM)
+# - FAN1 (auxiliary header, Q23): Winbond W83792G PWM1 (DC mode, pwm1_mode=0, ON/OFF ~4100 RPM)
+# - CPLD LEDs: FAN (green/red), TEMP (green/amber), ALARM (red)
 # SPDX-License-Identifier: MIT
 
 . /lib/functions.sh
@@ -10,6 +12,10 @@ PWM_FILE="$HWMON/pwm2"
 PWM_MODE="$HWMON/pwm2_mode"
 FAN_DIV="$HWMON/fan2_div"
 FAN_RPM="$HWMON/fan2_input"
+PWM1_FILE="$HWMON/pwm1"
+PWM1_MODE="$HWMON/pwm1_mode"
+FAN1_DIV="$HWMON/fan1_div"
+FAN1_RPM="$HWMON/fan1_input"
 CPU_TEMP="$HWMON/temp1_input"
 LED_BASE="/sys/class/leds"
 
@@ -23,6 +29,8 @@ TEMP_WARM=57
 TEMP_MED=61
 TEMP_HIGH=65
 TEMP_CRIT=69
+FAN1_MODE="auto"
+FAN1_ON_TEMP=55
 
 load_config() {
 	config_load pa200_fan
@@ -36,6 +44,8 @@ load_config() {
 	config_get TEMP_MED main temp_med "61"
 	config_get TEMP_HIGH main temp_high "65"
 	config_get TEMP_CRIT main temp_crit "69"
+	config_get FAN1_MODE main fan1_mode "auto"
+	config_get FAN1_ON_TEMP main fan1_on_temp "55"
 
 	[ "$POLL_INTERVAL" -ge 1 ] 2>/dev/null || POLL_INTERVAL=5
 	[ "$PWM_MIN" -ge 16 ] 2>/dev/null || PWM_MIN=16
@@ -84,6 +94,8 @@ update_health_leds() {
 
 set_failsafe() {
 	[ -w "$PWM_FILE" ] && echo 240 > "$PWM_FILE" 2>/dev/null
+	[ -w "$PWM1_MODE" ] && echo 0 > "$PWM1_MODE" 2>/dev/null
+	[ -w "$PWM1_FILE" ] && echo 240 > "$PWM1_FILE" 2>/dev/null
 }
 
 trap 'set_failsafe; exit 0' INT TERM HUP
@@ -95,17 +107,18 @@ init_hw() {
 		exit 1
 	}
 
-	# Ensure tachometer divisor=8 so low RPMs (~2500-4100 RPM) read accurately
+	# Ensure tachometer divisor=8 on both FAN1 and FAN2 for accurate RPM reading
 	[ -w "$FAN_DIV" ] && echo 8 > "$FAN_DIV" 2>/dev/null
+	[ -w "$FAN1_DIV" ] && echo 8 > "$FAN1_DIV" 2>/dev/null
 
-	# Ensure PWM mode (bit 7 = 1 in reg 0x83)
+	# Primary FAN2: PWM mode (bit 7 = 1 in reg 0x83) with low-freq prescale (reg 0x82 = 0xff)
 	[ -w "$PWM_MODE" ] && echo 1 > "$PWM_MODE" 2>/dev/null
-
-	# Set FAN2 pre-scale reg 0x82 = 0xff (~23 Hz low-freq PWM for 3-wire fan)
-	# (Also set by kernel quirk; i2cset fallback supports older kernels)
 	if command -v i2cset >/dev/null 2>&1; then
 		i2cset -f -y 0 0x2c 0x82 0xff 2>/dev/null
 	fi
+
+	# Auxiliary FAN1 (2nd header near DIMM J10): requires DC mode (bit 7 = 0 in reg 0x81)
+	[ -w "$PWM1_MODE" ] && echo 0 > "$PWM1_MODE" 2>/dev/null
 }
 
 read_max_temp_c() {
@@ -133,9 +146,10 @@ read_max_temp_c() {
 	echo "$max_c"
 }
 
-# Map temperature to discrete level 0..5 with hysteresis when stepping down
+# Primary FAN2 state (levels 0..5) & Auxiliary FAN1 state (0=off, 1=on)
 CUR_LEVEL=5
 CUR_PWM=240
+CUR_FAN1=-1
 
 calc_level() {
 	local temp="$1"
@@ -187,10 +201,43 @@ level_to_pwm() {
 	esac
 }
 
+update_fan1() {
+	local temp="$1"
+	local target=0
+
+	case "$FAN1_MODE" in
+		always)
+			target=1
+			;;
+		off)
+			[ "$temp" -ge "$TEMP_CRIT" ] && target=1 || target=0
+			;;
+		*)
+			if [ "$MODE" = "full" ] || [ "$temp" -ge "$FAN1_ON_TEMP" ]; then
+				target=1
+			elif [ "$CUR_FAN1" -eq 1 ] && [ "$temp" -gt $((FAN1_ON_TEMP - HYSTERESIS - 1)) ]; then
+				target=1
+			else
+				target=0
+			fi
+			;;
+	esac
+
+	if [ "$target" != "$CUR_FAN1" ]; then
+		[ -w "$PWM1_MODE" ] && echo 0 > "$PWM1_MODE" 2>/dev/null
+		if [ "$target" -eq 1 ]; then
+			echo 240 > "$PWM1_FILE" 2>/dev/null
+		else
+			echo 0 > "$PWM1_FILE" 2>/dev/null
+		fi
+		CUR_FAN1="$target"
+	fi
+}
+
 load_config
 init_hw
 
-logger -t pa200-fancontrol "Started (mode=$MODE, poll=${POLL_INTERVAL}s, hyst=${HYSTERESIS}C)"
+logger -t pa200-fancontrol "Started (mode=$MODE, fan1_mode=$FAN1_MODE, poll=${POLL_INTERVAL}s, hyst=${HYSTERESIS}C)"
 
 while :; do
 	temp=$(read_max_temp_c)
@@ -224,6 +271,7 @@ while :; do
 		CUR_PWM="$new_pwm"
 	fi
 
+	update_fan1 "$temp"
 	update_health_leds "$temp"
 	sleep "$POLL_INTERVAL"
 done
