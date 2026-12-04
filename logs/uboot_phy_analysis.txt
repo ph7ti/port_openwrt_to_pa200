@@ -1,0 +1,382 @@
+=== [1] U-Boot bootcmd / filenames / MERLIN / PHY ===
+MERLIN_CPLD_REG_VERSION
+MERLIN_CPLD_REG_PWD_GOOD_STATUS
+MERLIN_CPLD_REG_RESET_CTRL
+MERLIN_CPLD_REG_LED_CTRL0
+MERLIN_CPLD_REG_LED_CTRL1
+MERLIN_CPLD_REG_GPIO_CAV
+MERLIN_CPLD_REG_PW_SHUTDOWN
+MERLIN_CPLD_REG_FAIL_SAFE_NOTIF
+MERLIN_CPLD_REG_FAIL_SAFE_CTRL
+CVMX_BOARD_TYPE_MERLIN
+CVMX_BOARD_TYPE_MODULE_SGMII_MARVEL
+CVMX_BOARD_TYPE_MODULE_SFPPLUS_BCM
+ddr_phy_ctl
+Parameter found in environment. ddr_phy_ctl = 0x%016llx
+PHY_CTL                                       : 0x%016llx
+WARNING: cvmx_l2c_vrt_memprotect: Virtualization id (%d) is not assigned to any core.
+WARNING: cvmx_l2c_vrt_assign_virt_id: Max %d number of virtids are allowed, passed %d.
+WARNING: cvmx_l2c_vrt_assign_virt_id: Changing virtid of core #%d to %d from %d.
+WARNING: cvmx_l2c_vrt_assign_virt_id: Invalid coremask(0x%x) passed
+bootcmd
+	Enter 'maint' to boot to maint partition.
+maint
+verify
+verify not supported
+.cvmx_shared_hw
+Error: cvmx_shared_hw is no longer supported.
+.cvmx_shared
+ERROR CREATING TLB MAPPING (CVMX_SHARED)
+bootoct
+bootoct - Boot from an Octeon Executive ELF image in memory
+bootoctlinux
+bootoctlinux - Boot from a linux ELF image in memory
+bootoctelf
+bootoctelf - Boot a generic ELF image in memory. NOTE: This command does not support
+             simple executive applications, use bootoct for those.
+** Bad ext2 partition or disk - %s %d:%d **
+sysroot0
+../sysroot0
+sysroot1
+../sysroot1
+** Error ext2fs_ls() **
+ext2ls
+ext2ls  - list files in a directory (default /)
+ext2exists
+ext2exists  - determine if a file exists
+    - determine if a file exists in the ext2 filesystem
+ext2setpartiton
+ext2setpartiton  - sets the partition env based on symlinks
+ext2load
+ext2load- load binary file from a Ext2 filesystem
+      to address 'addr' from ext2 filesystem
+phys_mapped_flash
+ext2checkmaintramdisk
+/sbin/init_maint
+bootoctlinux $(loadaddr) $(console) $(rw) $(rootfs) numcores=$(numcores) $(extra) mtdparts=$(mtdparts) init=/sbin/init_maint
+Booting to maint mode.
+ext2setpartition
+Networking disabled with 'disable_networking' environment variable, skipping RGMII interface
+ERROR: miiphy_read_wrapper(0x%x, 0x%x) timed out.
+No available MAC addresses for RGMII interface, skipping
+ERROR: Invalid address 0x%x octeon_pci_bus_to_phys
+ERROR: Invalid address 0x%x (0x%qx physical) in octeon_pci_phys_to_bus
+ERROR: RGMII initialize called in SPI interface
+__cvmx_helper_rgmii_probe
+SGMII%d: Timeout waiting for port %d to finish reset
+SGMII%d: Timeout waiting for port %d to be idle
+RGMII
+SGMII
+ERROR: Board type is CVMX_BOARD_TYPE_CN3010_EVB_HS5, but Broadcom PHY found.
+ERROR: cvmx_mgmt_port_initialize: Not able to read the PHY on MIX%d
+PCIe: Port %d aligning TLP counters as workaround to maintain ordering
+** No FAT signature found on device %d **
+Failed to mount ext2 filesystem...
+** ext2fs read block (indir 1) malloc failed. **
+** ext2fs read block (indir 1) failed. **
+** ext2fs read block (indir 2 1) malloc failed. **
+** ext2fs read block (indir 2 1) failed. **
+** ext2fs read block (indir 2 2) malloc failed. **
+** ext2fs read block (indir 2 2) failed. **
+** ext2fs doesn't support tripple indirect blocks. **
+ ** ext2fs_devread() read outside partition sector %d
+ ** ext2fs_devread() read error **
+ ** ext2fs_devread() read error - block
+ ** ext2fs_devread() read error - last part
+bad MBR sector signature 0x%02x%02x
+Xbootcmd=$(kld); $(boot)
+kernel=vmlinux.oct2-mp
+kld=ext2load ide 2:$(kernel_partition) $(loadaddr) /boot/$(kernel)
+boot=bootoctlinux $(loadaddr) $(console) $(rw) mem=$(mem) $(rootfs) numcores=$(numcores) $(extra) mtdparts=$(mtdparts) init=/sbin/init_single_core
+
+=== [2] merlin_port_link.ko symbols & strings ===
+                 U alloc_chrdev_region
+                 U cdev_add
+                 U cdev_init
+0000000000000000 T cleanup_module
+0000000000000000 d device_fops
+                 U disable_irq
+                 U disable_irq_nosync
+                 U enable_irq
+0000000000000000 T init_module
+                 U ksysd_add_node
+                 U ksysd_add_node_tree
+                 U ksysd_init_node
+                 U ksysd_init_tree
+                 U ksysd_no_publish_node_value_nl
+                 U ksysd_update_node_value
+0000000000000000 t merlin_int
+0000000000000000 T merlin_read_cb
+0000000000000028 r __mod_author208
+0000000000000000 r __mod_description209
+0000000000000048 r __mod_license207
+0000000000000060 r __module_depends
+0000000000000070 r __mod_vermagic5
+0000000000000008 b pl_cdev
+0000000000000004 b pl_dev
+0000000000000000 t pl_ioctl
+0000000000000158 b pl_lock
+0000000000000000 b pl_major
+00000000000000e0 b pl_node
+0000000000000070 b pl_tree
+0000000000000000 t port_link_cleanup
+0000000000000000 t port_link_init
+                 U printk
+                 U request_threaded_irq
+                 U _spin_lock_irqsave
+                 U _spin_unlock_irqrestore
+                 U sprintf
+0000000000000000 D __this_module
+0000000000000000 r ____versions
+	^,N6l
+-4bP
+(-dc
+(-4B
+(-dc
+port_link
+Failure alloc_chrdev_region with ret %d
+Failure createing pl_cdev with ret %d
+port_link.
+ksysd_init_tree failed with ret %d
+gpio_%d
+ksysd_init_node failed with ret %d
+Failure updating ksysd node %d
+description=Merlin Port Link Events
+author=Palo Alto Networks
+license=Proprietary
+depends=
+vermagic=2.6.32.13-oct2-mp-4.1.5.0.5 SMP mod_unload modversions OCTEON 64BIT 
+,module_layout
+ksysd_no_publish_node_value_nl
+ksysd_update_node_value
+scprintk
+odisable_irq
+request_threaded_irq
+ksysd_add_node
+ksysd_init_node
+sprintf
+ksysd_add_node_tree
+ksysd_init_tree
+mcdev_add
+cdev_init
+alloc_chrdev_region
+!disable_irq_nosync
+enable_irq
+M_spin_unlock_irqrestore
+_spin_lock_irqsave
+merlin_port_link
+GCC: (Cavium Networks Version: 2_0_0 build 99) 4.3.3
+GCC: (Cavium Networks Version: 2_0_0 build 99) 4.3.3
+.symtab
+.strtab
+.shstrtab
+.note.gnu.build-id
+.exit.text
+.rela.text.pl_ioctl
+.rela.init.text
+.rela.text.merlin_int
+.rela.text.merlin_read_cb
+.MIPS.options
+.rodata.str1.8
+.rodata
+.modinfo
+__versions
+.rela.data
+.rela.gnu.linkonce.this_module
+.bss
+.rela.pdr
+.mdebug.abi64
+.comment
+.gnu.attributes
+merlin_port_link.c
+port_link_cleanup
+pl_ioctl
+pl_lock
+port_link_init
+pl_dev
+pl_major
+pl_cdev
+device_fops
+pl_tree
+pl_node
+merlin_int
+__mod_description209
+__mod_author208
+__mod_license207
+merlin_port_link.mod.c
+__module_depends
+____versions
+__mod_vermagic5
+alloc_chrdev_region
+ksysd_add_node
+ksysd_init_tree
+__this_module
+cleanup_module
+ksysd_no_publish_node_value_nl
+enable_irq
+init_module
+merlin_read_cb
+ksysd_update_node_value
+ksysd_add_node_tree
+cdev_add
+request_threaded_irq
+_spin_unlock_irqrestore
+printk
+ksysd_init_node
+sprintf
+_spin_lock_irqsave
+disable_irq_nosync
+cdev_init
+disable_irq
+
+=== [3] /var/log/messages (hardware/net/phy/i2c) ===
+May  7 09:12:48 200 kernel: Linux version 2.6.32.13-oct2-mp-4.1.5.0.5 (build@cobalt.paloaltonetworks.local) (gcc version 4.3.3 (Cavium Networks Version: 2_0_0 build 99) ) #4 SMP Fri Mar 9 16:35:06 PST 2012
+May  7 09:12:48 200 kernel: CPU revision is: 000d9009 (Cavium Octeon II)
+May  7 09:12:48 200 kernel: Determined physical RAM map:
+May  7 09:12:48 200 kernel: Kernel command line:  bootoctlinux 0x20000000 console=ttyS0,9600n8 root=/dev/sda2 numcores=2 quiet mtdparts=phys_mapped_flash:1M(ub),2880k(maint),64k(sysroot0),64k(sysroot1),64k(U-boot-env),1M(ub-fs) init=/sbin/init_single_core cpuid=0
+May  7 09:12:48 200 kernel: CPU revision is: 000d9009 (Cavium Octeon II)
+May  7 09:12:48 200 kernel: PCIe: Initializing port 0
+May  7 09:12:48 200 kernel: PCIe: Link timeout on port 0, probably the slot is empty
+May  7 09:12:48 200 kernel: PCIe: Initializing port 1
+May  7 09:12:48 200 kernel: PCIe: Port 1 link active, 1 lanes, speed gen1
+May  7 09:12:48 200 kernel: Switching to clocksource OCTEON_CVMCOUNT
+May  7 09:12:48 200 kernel: /proc/octeon_perf: Octeon performace counter interface loaded
+May  7 09:12:48 200 kernel: octeon_wdt: Initial granularity 5 Sec.
+May  7 09:12:48 200 kernel: serial8250.0: ttyS0 at MMIO 0x1180000000800 (irq = 58) is a OCTEON
+May  7 09:12:48 200 kernel: serial8250.0: ttyS1 at MMIO 0x1180000000c00 (irq = 59) is a OCTEON
+May  7 09:12:48 200 kernel: mdio-octeon: probed
+May  7 09:12:48 200 kernel: mdio-octeon mdio-octeon.0: Version 1.0
+May  7 09:12:48 200 kernel: mdio-octeon: probed
+May  7 09:12:48 200 kernel: mdio-octeon mdio-octeon.1: Version 1.0
+May  7 09:12:48 200 kernel: octeon_mgmt octeon_mgmt.0: Version 2.0
+May  7 09:12:48 200 kernel: octeon_mgmt octeon_mgmt.1: Version 2.0
+May  7 09:12:48 200 kernel: PCI: Enabling device 0000:01:00.0 (0000 -> 0003)
+May  7 09:12:48 200 kernel: scsi0 : sata_sil24
+May  7 09:12:48 200 kernel: scsi1 : sata_sil24
+May  7 09:12:48 200 kernel: ata1: SATA max UDMA/100 host m128@0x11c0070084000 port 0x11c0070080000 irq 60
+May  7 09:12:48 200 kernel: ata2: SATA max UDMA/100 host m128@0x11c0070084000 port 0x11c0070082000 irq 60
+May  7 09:12:48 200 kernel: octeon-ehci octeon-ehci.0: Octeon EHCI
+May  7 09:12:48 200 kernel: octeon-ehci octeon-ehci.0: new USB bus registered, assigned bus number 1
+May  7 09:12:48 200 kernel: octeon-ehci octeon-ehci.0: irq 80, io mem 0x16f0000000000
+May  7 09:12:48 200 kernel: octeon-ehci octeon-ehci.0: USB 0.0 started, EHCI 1.00
+May  7 09:12:48 200 kernel: octeon-ohci octeon-ohci.0: Octeon OHCI
+May  7 09:12:48 200 kernel: octeon-ohci octeon-ohci.0: new USB bus registered, assigned bus number 2
+May  7 09:12:48 200 kernel: octeon-ohci octeon-ohci.0: irq 80, io mem 0x16f0000000400
+May  7 09:12:48 200 kernel: i2c /dev entries driver
+May  7 09:12:48 200 kernel: i2c-octeon i2c-octeon.0: version 2.0
+May  7 09:12:49 200 kernel: i2c-octeon i2c-octeon.1: version 2.0
+May  7 09:12:49 200 kernel: oprofile: using mips/octeon performance monitoring.
+May  7 09:12:49 200 kernel: phys_mapped_flash: Found 1 x16 devices at 0x0 in 8-bit bank
+May  7 09:12:49 200 kernel: phys_mapped_flash: CFI does not contain boot bank location. Assuming top.
+May  7 09:12:49 200 kernel: 6 cmdlinepart partitions found on MTD device phys_mapped_flash
+May  7 09:12:49 200 kernel: Creating 6 MTD partitions on "phys_mapped_flash":
+May  7 09:12:49 200 kernel: ata1: SATA link up 3.0 Gbps (SStatus 123 SControl 0)
+May  7 09:12:49 200 kernel: ata2: SATA link down (SStatus 0 SControl 0)
+May  7 09:12:49 200 kernel: ADDRCONF(NETDEV_UP): eth0: link is not ready
+May  7 09:13:05 200 ntpd[2053]: Listening on interface eth0, 192.168.1.1#123 Enabled
+May  7 09:13:06 200 kernel: merlin_port_link: module license 'Proprietary' taints kernel.
+May  7 09:13:31 200 ntpd[2252]: Listening on interface eth0, 192.168.1.1#123 Enabled
+May  7 09:16:07 200 kernel: ADDRCONF(NETDEV_UP): eth0: link is not ready
+May  7 09:16:08 200 kernel: Octeon POW only ethernet driver
+Oct  3 06:12:10 mgmt syslogd 1.4.1: restart.
+Oct  3 06:12:10 mgmt kernel: klogd 1.4.1, log source = /proc/kmsg started.
+Oct  3 06:12:10 mgmt kernel: Linux version 2.6.32.13-oct2-mp-4.1.5.0.5 (build@cobalt.paloaltonetworks.local) (gcc version 4.3.3 (Cavium Networks Version: 2_0_0 build 99) ) #4 SMP Fri Mar 9 16:35:06 PST 2012
+Oct  3 06:12:10 mgmt kernel: CVMSEG size: 2 cache lines (256 bytes)
+Oct  3 06:12:10 mgmt kernel: Cavium Networks SDK-2.0
+Oct  3 06:12:10 mgmt kernel: bootconsole [early0] enabled
+Oct  3 06:12:10 mgmt kernel: CPU revision is: 000d900a (Cavium Octeon II)
+Oct  3 06:12:10 mgmt kernel: Checking for the multiply/shift bug... no.
+Oct  3 06:12:10 mgmt kernel: Checking for the daddiu bug... no.
+Oct  3 06:12:10 mgmt kernel: Determined physical RAM map:
+Oct  3 06:12:10 mgmt kernel:  memory: 0000000000041000 @ 00000000019cf000 (usable after init)
+Oct  3 06:12:10 mgmt kernel:  memory: 0000000006400000 @ 0000000001b00000 (usable)
+Oct  3 06:12:10 mgmt kernel:  memory: 0000000007c00000 @ 0000000008200000 (usable)
+Oct  3 06:12:10 mgmt kernel:  memory: 0000000092000000 @ 0000000020000000 (usable)
+Oct  3 06:12:10 mgmt kernel: Wasting 369992 bytes for tracking 6607 unused pages
+Oct  3 06:12:10 mgmt kernel: Zone PFN ranges:
+Oct  3 06:12:10 mgmt kernel:   DMA      0x000019cf -> 0x00001000
+Oct  3 06:12:10 mgmt kernel:   Normal   0x00001000 -> 0x000b2000
+Oct  3 06:12:10 mgmt kernel: Movable zone start PFN for each node
+Oct  3 06:12:10 mgmt kernel: early_node_map[4] active PFN ranges
+Oct  3 06:12:10 mgmt kernel:     0: 0x000019cf -> 0x00001a10
+Oct  3 06:12:10 mgmt kernel:     0: 0x00001b00 -> 0x00007f00
+Oct  3 06:12:10 mgmt kernel:     0: 0x00008200 -> 0x0000fe00
+Oct  3 06:12:10 mgmt kernel:     0: 0x00020000 -> 0x000b2000
+Oct  3 06:12:10 mgmt kernel: Cavium Hotplug: Available coremask 0x0
+Oct  3 06:12:10 mgmt kernel: PERCPU: Embedded 10 pages/cpu @a8000000041b3000 s9984 r8192 d22784 u65536
+Oct  3 06:12:10 mgmt kernel: pcpu-alloc: s9984 r8192 d22784 u65536 alloc=16*4096
+Oct  3 06:12:10 mgmt kernel: pcpu-alloc: [0] 0 [0] 1 
+Oct  3 06:12:10 mgmt kernel: Built 1 zonelists in Zone order, mobility grouping on.  Total pages: 645547
+Oct  3 06:12:10 mgmt kernel: Kernel command line:  bootoctlinux 0x20000000 console=ttyS0,9600n8 root=/dev/sda2 numcores=2 quiet mtdparts=phys_mapped_flash:1M(ub),2880k(maint),64k(sysroot0),64k(sysroot1),64k(U-boot-env),1M(ub-fs) init=/sbin/init_single_core cpuid=0
+Oct  3 06:12:10 mgmt kernel: PID hash table entries: 4096 (order: 3, 32768 bytes)
+Oct  3 06:12:10 mgmt kernel: Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes)
+Oct  3 06:12:10 mgmt kernel: Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes)
+Oct  3 06:12:10 mgmt kernel: Primary instruction cache 37kB, virtually tagged, 37 way, 8 sets, linesize 128 bytes.
+Oct  3 06:12:10 mgmt kernel: Primary data cache 32kB, 32-way, 8 sets, linesize 128 bytes.
+Oct  3 06:12:10 mgmt kernel: Memory: 2574980k/2621700k available (4353k kernel code, 46060k reserved, 4663k data, 260k init, 0k highmem)
+Oct  3 06:12:10 mgmt kernel: Hierarchical RCU implementation.
+Oct  3 06:12:10 mgmt kernel: NR_IRQS:152
+Oct  3 06:12:10 mgmt kernel: Calibrating delay loop (skipped) preset value.. 1600.00 BogoMIPS (lpj=8000000)
+Oct  3 06:12:10 mgmt kernel: Mount-cache hash table entries: 256
+Oct  3 06:12:10 mgmt kernel: Checking for the daddi bug... no.
+Oct  3 06:12:10 mgmt kernel: SMP: Booting CPU01 (CoreId  1)...
+Oct  3 06:12:10 mgmt kernel: CPU revision is: 000d900a (Cavium Octeon II)
+Oct  3 06:12:10 mgmt kernel: Brought up 2 CPUs
+Oct  3 06:12:10 mgmt kernel: NET: Registered protocol family 16
+Oct  3 06:12:10 mgmt kernel: PCIe: Initializing port 0
+Oct  3 06:12:10 mgmt kernel: PCIe: Link timeout on port 0, probably the slot is empty
+Oct  3 06:12:10 mgmt kernel: PCIe: Initializing port 1
+Oct  3 06:12:10 mgmt kernel: PCIe: Port 1 link active, 1 lanes, speed gen1
+Oct  3 06:12:10 mgmt kernel: bio: create slab <bio-0> at 0
+Oct  3 06:12:11 mgmt kernel: vgaarb: loaded
+Oct  3 06:12:11 mgmt kernel: SCSI subsystem initialized
+Oct  3 06:12:11 mgmt rpc.statd[1896]: Version 1.0.9 Starting
+Oct  3 06:12:11 mgmt kernel: usbcore: registered new interface driver usbfs
+Oct  3 06:12:11 mgmt kernel: usbcore: registered new interface driver hub
+Oct  3 06:12:11 mgmt kernel: usbcore: registered new device driver usb
+Oct  3 06:12:11 mgmt kernel: Switching to clocksource OCTEON_CVMCOUNT
+Oct  3 06:12:11 mgmt kernel: NET: Registered protocol family 2
+Oct  3 06:12:11 mgmt kernel: IP route cache hash table entries: 131072 (order: 8, 1048576 bytes)
+Oct  3 06:12:11 mgmt kernel: TCP established hash table entries: 262144 (order: 10, 4194304 bytes)
+Oct  3 06:12:11 mgmt kernel: TCP bind hash table entries: 65536 (order: 8, 1048576 bytes)
+Oct  3 06:12:11 mgmt kernel: TCP: Hash tables configured (established 262144 bind 65536)
+Oct  3 06:12:11 mgmt kernel: TCP reno registered
+Oct  3 06:12:11 mgmt kernel: NET: Registered protocol family 1
+Oct  3 06:12:11 mgmt kernel: RPC: Registered udp transport module.
+Oct  3 06:12:11 mgmt kernel: RPC: Registered tcp transport module.
+Oct  3 06:12:11 mgmt kernel: RPC: Registered tcp NFSv4.1 backchannel transport module.
+Oct  3 06:12:11 mgmt kernel: /proc/octeon_perf: Octeon performace counter interface loaded
+Oct  3 06:12:11 mgmt kernel: octeon_wdt: Initial granularity 5 Sec.
+Oct  3 06:12:11 mgmt kernel: HugeTLB registered 2 MB page size, pre-allocated 0 pages
+Oct  3 06:12:11 mgmt kernel: Installing knfsd (copyright (C) 1996 okir@monad.swb.de).
+Oct  3 06:12:11 mgmt kernel: JFFS2 version 2.2. (NAND) © 2001-2006 Red Hat, Inc.
+Oct  3 06:12:11 mgmt rpc.statd[1896]: statd running as root. chown /var/lib/nfs/statd/sm to choose different user 
+Oct  3 06:12:11 mgmt kernel: msgmni has been set to 5030
+Oct  3 06:12:11 mgmt kernel: io scheduler noop registered
+Oct  3 06:12:11 mgmt kernel: io scheduler cfq registered (default)
+Oct  3 06:12:11 mgmt kernel: Serial: 8250/16550 driver, 5 ports, IRQ sharing enabled
+Oct  3 06:12:11 mgmt kernel: serial8250.0: ttyS0 at MMIO 0x1180000000800 (irq = 58) is a OCTEON
+Oct  3 06:12:11 mgmt kernel: console [ttyS0] enabled, bootconsole disabled
+Oct  3 06:12:11 mgmt kernel: serial8250.0: ttyS1 at MMIO 0x1180000000c00 (irq = 59) is a OCTEON
+Oct  3 06:12:11 mgmt kernel: brd: module loaded
+Oct  3 06:12:11 mgmt kernel: loop: module loaded
+Oct  3 06:12:11 mgmt kernel: mdio-octeon: probed
+Oct  3 06:12:11 mgmt kernel: mdio-octeon mdio-octeon.0: Version 1.0
+Oct  3 06:12:11 mgmt kernel: mdio-octeon: probed
+Oct  3 06:12:11 mgmt kernel: mdio-octeon mdio-octeon.1: Version 1.0
+Oct  3 06:12:11 mgmt kernel: octeon_mgmt octeon_mgmt.0: Version 2.0
+Oct  3 06:12:11 mgmt kernel: octeon_mgmt octeon_mgmt.1: Version 2.0
+Oct  3 06:12:11 mgmt kernel: Uniform Multi-Platform E-IDE driver
+Oct  3 06:12:11 mgmt kernel: ide-gd driver 1.18
+Oct  3 06:12:11 mgmt kernel: ide-cd driver 5.00
+Oct  3 06:12:11 mgmt kernel: PCI: Enabling device 0000:01:00.0 (0000 -> 0003)
+Oct  3 06:12:11 mgmt kernel: scsi0 : sata_sil24
+Oct  3 06:12:11 mgmt kernel: scsi1 : sata_sil24
+Oct  3 06:12:11 mgmt kernel: ata1: SATA max UDMA/100 host m128@0x11c0070084000 port 0x11c0070080000 irq 60
+Oct  3 06:12:11 mgmt kernel: ata2: SATA max UDMA/100 host m128@0x11c0070084000 port 0x11c0070082000 irq 60
+Oct  3 06:12:11 mgmt kernel: Fusion MPT base driver 3.04.12
+Oct  3 06:12:11 mgmt kernel: Copyright (c) 1999-2008 LSI Corporation
+Oct  3 06:12:11 mgmt kernel: Fusion MPT SAS Host driver 3.04.12
+Oct  3 06:12:11 mgmt kernel: usbmon: debugfs is not available
+Oct  3 06:12:11 mgmt kernel: ehci_hcd: USB 2.0 'Enhanced' Host Controller (EHCI) Driver
+Oct  3 06:12:11 mgmt kernel: octeon-ehci octeon-ehci.0: Octeon EHCI

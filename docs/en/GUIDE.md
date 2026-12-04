@@ -1,0 +1,169 @@
+# Step-by-Step User Guide (English)
+
+> **Languages:** **English** | [Português](../pt/GUIA.md) | [Español](../es/GUIA.md) | [Back to README](../../README.md)
+
+This guide walks you through every step of installing **OpenWrt 24.10** on a **Palo Alto Networks PA-200** — from opening the metal chassis to accessing the OpenWrt LuCI web interface.
+
+---
+
+## Before You Start
+
+### What You Need
+- A **Palo Alto Networks PA-200** firewall (tested on `MERLIN` rev `1.0`, `CN6320`, `U-Boot 4.1.6.0-7`).
+- A **spare 2.5" SATA SSD** (16 GB or larger — strongly recommended so your original PAN-OS SSD remains untouched as an instant backup!).
+- A **Linux PC** (native Linux or VM with USB pass-through) and a **SATA-to-USB adapter** (or free internal SATA port).
+- A **Phillips screwdriver** (to open the chassis and remove the SSD bracket).
+- *(Recommended)* An **RJ-45 Cisco-style console cable + USB-to-Serial adapter** to watch the boot log (`9600 8-N-1`, no flow control).
+- *(Optional)* A second compatible **4 GB DDR3 UDIMM** module (the PA-200 has **2 full-size DDR3 slots** and supports up to **8 GB RAM**!).
+
+### Safety Notes
+- **Zero U-Boot flash risk:** This method **never** writes to the PA-200's internal 8 MiB U-Boot NOR flash.
+- **Double-check `/dev/sdX`:** Flashing the wrong disk on your PC will erase it. Always verify with `lsblk` before running the flash script.
+- **Always power off and unplug the PA-200** before opening the chassis or handling the SSD/RAM.
+
+---
+
+## Step 1 — Open the PA-200 Chassis
+
+1. Unplug the power adapter and all Ethernet/console cables from the PA-200.
+2. Remove the screws securing the top cover of the metal enclosure (sides/rear) and slide/lift the cover off.
+3. Locate the **2.5" SATA SSD** (typically a Virtium StorFly 16 GB module) mounted on its internal bracket, connected via a red SATA data cable and a 4-pin power cable.
+4. Gently unplug the SATA data and power connectors and unscrew the SSD from the bracket.
+5. *(Optional — RAM Upgrade)* Notice the **two blue DDR3 DIMM slots** near the CPU heatsink (`J9`/`J10`). If you have a second matching 4 GB DDR3 module (e.g. from a donor PA-200), you can install it into the empty slot now for **8 GB total RAM**.
+
+---
+
+## Step 2 — Back Up the Original SSD (Strongly Recommended)
+
+Even if you plan to use a separate spare SSD for OpenWrt, taking a full disk image of the original Virtium SSD is great practice:
+
+1. Connect the **original** SSD to your Linux PC via SATA-USB.
+2. Identify the device (replace `/dev/sdX` with the actual letter shown):
+   ```bash
+   lsblk -o NAME,SIZE,MODEL,LABEL
+   ```
+3. Create a compressed full backup:
+   ```bash
+   sudo dd if=/dev/sdX bs=4M status=progress | gzip -1 > ~/pa200_original_panos.img.gz
+   ```
+4. Safely disconnect the original SSD and store it somewhere safe.
+
+---
+
+## Step 3 — Obtain or Build the OpenWrt Images
+
+Clone this repository on your Linux PC:
+```bash
+git clone https://github.com/ph7ti/port_openwrt_to_pa200.git
+cd port_openwrt_to_pa200
+```
+
+### Option A — Download Prebuilt Binaries (Recommended for Most Users)
+1. Go to the [GitHub Releases](https://github.com/ph7ti/port_openwrt_to_pa200/releases) page.
+2. Download into `./release/`:
+   - `openwrt-octeon-generic-paloalto_pa200-vmlinux.elf`
+   - `openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz`
+   - *(Optional)* `openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin`
+   - `SHA256SUMS`
+3. Verify checksums:
+   ```bash
+   (cd release && sha256sum -c --ignore-missing SHA256SUMS)
+   ```
+
+### Option B — Build from Source (for Custom Packages or Kernel Tweaks)
+Ensure you have at least **20 GB of free disk space** on a Linux `ext4` filesystem (do **not** build on NTFS/FAT):
+```bash
+# Install dependencies (Debian / Ubuntu 22.04 / 24.04)
+sudo apt update && sudo apt install -y \
+  build-essential flex bison g++ gawk gettext git libncurses-dev \
+  libssl-dev python3-setuptools rsync swig unzip zlib1g-dev file wget
+
+# Build standard PA-200 image (includes LuCI + diagnostic tools)
+make build
+
+# OR customize packages before building:
+make menuconfig
+```
+The compiled images and `SHA256SUMS` will be automatically placed in `./release/`.
+
+---
+
+## Step 4 — Flash the Target SATA SSD
+
+1. Connect your **target (spare) SATA SSD** to your Linux PC.
+2. Confirm its block device name carefully (e.g. `/dev/sdb`):
+   ```bash
+   lsblk -o NAME,SIZE,FSTYPE,LABEL,MODEL,MOUNTPOINTS
+   ```
+3. Run the flashing script (replace `/dev/sdb` with your target SSD):
+   ```bash
+   sudo ./scripts/flash_pa200_ssd.sh /dev/sdb
+   ```
+4. When asked **how much RAM is installed in your PA-200**:
+   - Press **`Enter`** (or type `1`) for **4 GB** *(default — standard stock PA-200)*.
+   - Type **`2`** for **8 GB** *(if you upgraded with a second 4 GB DDR3 DIMM)*.
+   - Type **`3`** for **Auto-detect** *(uses all RAM reported by U-Boot)*.
+   - *(You can also pass `--ram 4`, `--ram 8`, or `--ram auto` on the command line.)*
+   The script automatically patches the embedded kernel `CMDLINE:` inside `/boot/vmlinux.oct2-mp` on the SSD, so **one single release image works safely on both 4 GB and 8 GB PA-200 units!**
+5. Review the device summary printed by the script and type **`YES-PA200`** when prompted.
+
+**What the script creates on the SSD:**
+- **Partition 1 (`128 MiB`, classic `ext3` without ext4 extents):** Contains `/boot/vmlinux.oct2-mp` (the exact filename U-Boot 4.1.6 automatically loads from `ide 2:1`).
+- **Partition 2 (all remaining space, `ext4`):** The full writable OpenWrt root filesystem (`/`).
+
+5. Once the script prints `SUCCESS!`, safely unplug the SSD from your PC.
+
+---
+
+## Step 5 — Reassemble and Power On the PA-200
+
+1. Mount the flashed OpenWrt SSD onto the PA-200 bracket and reconnect the SATA data and power cables.
+2. Close the metal cover and reinstall the screws.
+3. *(Recommended for first boot)* Connect a serial console cable to the **Console** RJ-45 port and open your terminal at **`9600` baud, `8-N-1`, no flow control**:
+   ```bash
+   picocom -b 9600 /dev/ttyUSB0
+   # or: minicom -D /dev/ttyUSB0 -b 9600
+   ```
+4. Plug in the power cable.
+5. Watch the boot sequence:
+   - U-Boot will print `** Bad partition - ide 2:6 **` — **this is normal and expected!** It causes U-Boot to fall back to partition 1 (`ide 2:1`) and load `/boot/vmlinux.oct2-mp` automatically after the 5-second countdown.
+   - Wait ~25–30 seconds for OpenWrt 24.10 to finish booting.
+   - Press **`Enter`** on the serial console to get the `root@OpenWrt:~#` shell.
+
+---
+
+## Step 6 — Connect via Ethernet, LuCI & SSH
+
+Default PA-200 OpenWrt port mapping (looking at the front panel):
+
+| Physical Port | Linux Interface | PHY / Speed | Default Role |
+| :--- | :--- | :--- | :--- |
+| **MGMT** (single RJ-45 next to USB) | `mgmt0` | Broadcom BCM5241 (10/100) | **LAN** (`br-lan`, `192.168.1.1`) |
+| **Port 1** (leftmost of 4-port block) | `lan0` | Marvell 88E1240 (10/100/1000) | **WAN** (DHCP client) |
+| **Port 2** | `lan1` | Marvell 88E1240 (10/100/1000) | **LAN** (`br-lan`, `192.168.1.1`) |
+| **Port 3** | `lan2` | Marvell 88E1240 (10/100/1000) | **LAN** (`br-lan`, `192.168.1.1`) |
+| **Port 4** | `lan3` | Marvell 88E1240 (10/100/1000) | **LAN** (`br-lan`, `192.168.1.1`) |
+
+1. Plug an Ethernet cable from your PC into **`MGMT`**, **`lan1`**, **`lan2`**, or **`lan3`**. Your PC will receive an IP address in `192.168.1.0/24` via DHCP.
+2. Open **`http://192.168.1.1`** in your browser to access the **LuCI Web UI** (default user: `root`, no password initially — set one immediately!).
+3. Or connect via SSH:
+   ```bash
+   ssh root@192.168.1.1
+   ```
+4. Set a root password and verify the system:
+   ```sh
+   passwd
+   free -m        # Confirm full RAM (4 GB or 8 GB)
+   df -h          # Confirm full ext4 rootfs (~14.4 GB on 16 GB SSD)
+   ip a           # Confirm mgmt0 + lan0..lan3 with factory MAC addresses
+   hwclock -r     # Confirm X1226 RTC (replace CR1220 battery if clock resets on power loss)
+   ```
+
+---
+
+## Reverting to Stock PAN-OS
+
+Because the U-Boot NOR flash was **never modified**:
+1. Power off the PA-200.
+2. Swap the OpenWrt SSD back to the original Virtium PAN-OS SSD (or restore `~/pa200_original_panos.img.gz` onto a 16 GB SSD with `gunzip -c ~/pa200_original_panos.img.gz | sudo dd of=/dev/sdX bs=4M status=progress`).
+3. Power on — stock PAN-OS boots normally as if nothing ever happened.

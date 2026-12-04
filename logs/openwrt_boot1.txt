@@ -1,0 +1,121 @@
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  8192 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05002993307110108
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:6 **
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+
+** Unable to read "/boot/vmlinux.oct2-mp" from ide 2:1 **
+## No elf image at address 0x20000000
+Octeon merlin# aa  uname -a
+Unknown command 'uname' - try 'help'
+Octeon merlin# help
+?       - alias for 'help'
+askenv  - get environment variables from stdin
+autoscr - run script from memory
+base    - print or set address offset
+bootelf - Boot from an ELF image in memory
+bootoct - Boot from an Octeon Executive ELF image in memory
+bootoctelf - Boot a generic ELF image in memory. NOTE: This command does not support
+             simple executive applications, use bootoct for those.
+bootoctlinux - Boot from a linux ELF image in memory
+cmp     - memory compare
+coninfo - print console devices and informations
+cp      - memory copy
+cpld_reg - read/write/display cpld registers
+cpld_reg display - show all cpld registers
+cpld_reg read [0-a] - read an individual register
+cpld_reg write [0-a] [hex-value] - write an individual register
+crc32   - checksum calculation
+defaultenv - set environment to default values
+dhcp    - invoke DHCP client to obtain IP/boot params
+echo    - echo args to console
+eeprom  - EEPROM sub-system
+erase   - erase FLASH memory
+ext2exists  - determine if a file exists
+ext2load- load binary file from a Ext2 filesystem
+ext2ls  - list files in a directory (default /)
+ext2setpartiton  - sets the partition env based on symlinks
+fatinfo - print information about filesystem
+fatload - load binary file from a dos filesystem
+fatloadalloc - load binary file from a dos filesystem, and allocate
+          a named bootmem block for file data
+fatls   - list files in a directory (default /)
+flinfo  - print FLASH memory information
+freeprint    - Print list of free bootmem blocks
+go      - start application at address 'addr'
+help    - print online help
+hmd     - sensors display
+icrc32  - checksum calculation
+ide     - IDE sub-system
+iloop   - infinite loop on address range
+imd     - i2c memory display
+imm     - i2c memory modify (auto-incrementing)
+imw     - memory write (fill)
+inm     - memory modify (constant address)
+iprobe  - probe to discover valid I2C chip addresses
+itest	 - return true/false on integer compare
+jffs2chpart	- change active partition
+jffs2info	- print information about filesystems
+jffs2load	- load binary file from a filesystem image
+jffs2ls	- list files in a directory (default /)
+loop    - infinite loop on address range
+md      - memory display
+md5   - MD5 hash calculation
+mm      - memory modify (auto-incrementing)
+mtdparts- define flash/nand partitions
+mtest   - simple RAM test
+mw      - memory write (fill)
+namedalloc    - Allocate a named bootmem block
+namedfree    - Free a named bootmem block
+namedprint    - Print list of named bootmem blocks
+nm      - memory modify (constant address)
+pci     - list and access PCI Configuraton Space
+ping    - send ICMP ECHO_REQUEST to network host
+printenv- print environment variables
+protect - enable or disable FLASH write protection
+read64    - read 64 bit word from 64 bit address
+read64b    - read 8 bit word from 64 bit address
+read64l    - read 32 bit word from 64 bit address
+read64s    - read 16 bit word from 64 bit address
+read_cmp    - read and compare memory to val
+reset   - Perform RESET of the CPU
+run     - run commands in an environment variable
+saveenv - save environment variables to persistent storage
+setenv  - set environment variables
+sleep   - delay execution for some time
+tftpboot- boot image via network using TFTP protocol
+tlv_eeprom  - EEPROM data parsing/manipulation
+version - print monitor version
+write64    - write 64 bit word to 64 bit address
+write64b    - write 8 bit word to 64 bit address
+write64l    - write 32 bit word to 64 bit address
+write64s    - write 16 bit word to 64 bit address
+Octeon merlin# 

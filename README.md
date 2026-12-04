@@ -1,0 +1,115 @@
+# OpenWrt 24.10 for Palo Alto Networks PA-200
+
+> **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
+[![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)
+
+Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life with modern **OpenWrt 24.10 (Linux 6.6.159)** — **without modifying the stock U-Boot NOR flash** (zero brick risk, instant revert by swapping back the original SSD).
+
+---
+
+## Highlights
+
+- **Zero U-Boot Flash Modification:** Exploits the stock PanOS U-Boot fallback (`ide 2:1 /boot/vmlinux.oct2-mp`) for automatic 5-second power-on boot. Reinstalling the original Virtium SSD restores stock PAN-OS immediately.
+- **Full Storage & RAM Support:** Uses the full SATA SSD (~14.4 GiB `ext4` rootfs on stock 16 GB SSD, or larger SATA SSDs) and automatically unlocks **all installed DDR3 RAM** (tested with both **4 GB** stock and **8 GB** upgraded with a second DIMM!).
+- **All 5 RJ-45 Ethernet Ports Working with Factory MACs:**
+  - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
+  - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
+  - `lan1`, `lan2`, `lan3`: **Marvell 88E1240** (10/100/1000 SGMII) — LAN (`br-lan`, `192.168.1.1`)
+- **Peripherals Working Out of the Box:** Silicon Image SiI3132 SATA II (`sata_sil24`), USB 2.0 host (`EHCI`/`OHCI`), I2C buses, Intersil/Xicor X1226 RTC (`rtc0`), Octeon Watchdog, Hardware RNG, LuCI Web UI, and `sysupgrade` support.
+
+---
+
+## Quick Start
+
+### Option A — Use Prebuilt Release Binaries (Fastest)
+
+1. Download the release files (`openwrt-octeon-generic-paloalto_pa200-vmlinux.elf` and `openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz`) from [GitHub Releases](https://github.com/ph7ti/port_openwrt_to_pa200/releases) into `./release/`.
+2. Connect a **spare 2.5" SATA SSD** to your Linux PC via SATA or a SATA-to-USB adapter and identify its device name (`lsblk`).
+3. Flash the SSD (the script will ask how much RAM is installed — press **Enter** for the stock **4 GB** default, or choose **8 GB** / **auto**):
+   ```bash
+   sudo ./scripts/flash_pa200_ssd.sh /dev/sdX
+   # Non-interactive examples:
+   # sudo ./scripts/flash_pa200_ssd.sh /dev/sdX --ram 4
+   # sudo ./scripts/flash_pa200_ssd.sh /dev/sdX --ram 8
+   ```
+4. Install the SSD inside the PA-200, power it on, and connect to **`http://192.168.1.1`** (LuCI) or `ssh root@192.168.1.1` on ports **`MGMT`**, **`lan1`**, **`lan2`**, or **`lan3`**.
+
+### Option B — Build & Customize from Source
+
+```bash
+# 1. Install host build dependencies (Debian / Ubuntu)
+sudo apt update && sudo apt install -y \
+  build-essential flex bison g++ gawk gettext git libncurses-dev \
+  libssl-dev python3-setuptools rsync swig unzip zlib1g-dev file wget
+
+# 2. Clone OpenWrt 24.10, apply the PA-200 port, and compile
+make build
+# (Or run `make menuconfig` to customize packages before compiling)
+
+# 3. Flash the target SATA SSD
+sudo make flash DEV=/dev/sdX
+```
+
+---
+
+## Documentation Index
+
+| Document | Description |
+| :--- | :--- |
+| [User Guide (English)](docs/en/GUIDE.md) | Step-by-step tutorial from opening the chassis to first boot, LuCI, SSH & reverting |
+| [Guia de Uso (Português)](docs/pt/GUIA.md) | Tutorial passo a passo completo em português (abertura do chassi até o primeiro uso) |
+| [Guía de Uso (Español)](docs/es/GUIA.md) | Tutorial paso a paso completo en español (apertura del chasis hasta el primer uso) |
+| [Technical Details](docs/TECHNICAL_DETAILS.md) | Deep dive into everything modified (DTS, `sata_sil24`, `mem=2560` fix, U-Boot fallback, PHYs) |
+| [Hardware Findings](docs/HARDWARE_FINDINGS.md) | Complete board reverse engineering, chip BOM, photos, MDIO/I2C/CPLD/MTD maps & 8 GB RAM upgrade |
+| [Notes for Other Ports](docs/NOTES_FOR_OTHER_PORTS.md) | Reusable lessons for porting OpenWrt to other Cavium Octeon enterprise appliances |
+
+---
+
+## Tested Hardware & Known Limitations
+
+- **Tested Unit:** Palo Alto Networks **PA-200** — Board `MERLIN` rev `1.0`, SoC `OCTEON CN6320-AAP pass 2.2` (800 MHz), `U-Boot 4.1.6.0-7` (Apr 2012), 4 GB & 8 GB DDR3 RAM, Virtium StorFly 16 GB SATA SSD.
+- **Known Limitations (see [Technical Details](docs/TECHNICAL_DETAILS.md#known-limitations--caveats)):**
+  - **1 of 2 CPU cores active in Linux 6.6:** Even though U-Boot loads the kernel with `coremask: 0x3`, Linux 6.6 currently brings up 1 core (`smp: Brought up 1 node, 1 CPU`) due to a `cvmx_bootinfo` coremask layout difference with the 2012 U-Boot.
+  - **CPLD / Front-panel status LEDs:** No mainline driver for the proprietary Lattice `LCMXO640C` CPLD yet; LEDs remain in bootloader defaults.
+  - **Winbond W83792G hwmon:** Driver (`CONFIG_SENSORS_W83792D=y`) is built-in, but its I2C DT node is not yet mapped; fan runs safely at hardware default speed.
+  - **Newer PA-200 revisions (CN6220 / U-Boot 8.x):** Not yet verified; always test on a **spare SSD** first and keep a backup of the original SSD.
+  - **Harmless boot warning:** `** Bad partition - ide 2:6 **` during U-Boot startup is **expected** — it triggers automatic fallback to partition 1 (`ide 2:1`) without modifying U-Boot Flash.
+
+---
+
+## Repository Structure
+
+```text
+.
+├── LICENSE                         # MIT License
+├── Makefile                        # High-level build / release / flash targets
+├── README.md                       # Project overview (this file)
+├── openwrt-pa200/
+│   ├── OPENWRT_COMMIT              # Tested upstream OpenWrt 24.10 commit hash
+│   ├── pa200.config                # Minimal OpenWrt .config seed (includes LuCI & tools)
+│   ├── paloalto-pa200-openwrt-24.10.patch  # Complete diff against OpenWrt 24.10
+│   └── files/                      # New files copied into OpenWrt (PA-200 DTS)
+├── scripts/
+│   ├── build_openwrt_pa200.sh      # Reproducible build & release packaging script
+│   └── flash_pa200_ssd.sh          # Safe SATA SSD partitioning & flashing script
+├── docs/
+│   ├── en/GUIDE.md                 # Full step-by-step tutorial (English)
+│   ├── pt/GUIA.md                  # Full step-by-step tutorial (Portuguese)
+│   ├── es/GUIA.md                  # Full step-by-step tutorial (Spanish)
+│   ├── TECHNICAL_DETAILS.md        # Engineering details of the port
+│   ├── HARDWARE_FINDINGS.md        # Hardware teardown, IC BOM & memory/bus maps
+│   └── NOTES_FOR_OTHER_PORTS.md    # Reusable takeaways for other Octeon ports
+├── pictures/                       # High-resolution motherboard & IC photos
+└── logs/                           # Reference U-Boot, stock PAN-OS & OpenWrt boot logs
+```
+
+---
+
+## License
+
+This project is released under the [MIT License](LICENSE). OpenWrt and the Linux kernel remain under their respective licenses (GPL-2.0).
+
+*Disclaimer: Palo Alto Networks and PA-200 are trademarks of Palo Alto Networks, Inc. This is an independent community hardware preservation project with no affiliation with Palo Alto Networks.*

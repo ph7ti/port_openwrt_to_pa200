@@ -1,0 +1,28 @@
+Disco /dev/sda: 14,84 GiB, 15934586880 bytes, 31122240 setores
+Modelo de disco: - StorFly VSFA25
+Unidades: setor de 1 * 512 = 512 bytes
+Tamanho de setor (lógico/físico): 512 bytes / 4096 bytes
+Tamanho E/S (mínimo/ótimo): 4096 bytes / 4096 bytes
+Tipo de rótulo do disco: dos
+Identificador do disco: 0x00000000
+
+Dispositivo Inicializar   Início      Fim  Setores Tamanho Id Tipo
+/dev/sda1                     63    16064    16002    7,8M 83 Linux
+/dev/sda2                  16065  4032314  4016250    1,9G 83 Linux
+/dev/sda3                4032315  8048564  4016250    1,9G 83 Linux
+/dev/sda4                8048565 31117904 23069340     11G  5 Estendida
+/dev/sda5                8048628 22057244 14008617    6,7G 83 Linux
+/dev/sda6               22057308 26073494  4016187    1,9G 83 Linux
+/dev/sda7               26073558 26089559    16002    7,8M 82 Linux swap / Solaris
+/dev/sda8               26089623 31117904  5028282    2,4G 83 Linux
+
+NAME   FSTYPE FSVER LABEL    UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+sda                                                                              
+├─sda1 ext3   1.0   maint    3caedac5-d4b1-4277-92ad-6e0f516fed3a                
+├─sda2 ext3   1.0   sysroot0 cc9d34e5-9fd0-46b8-81c1-a03b2e7d5416                
+├─sda3 ext3   1.0   sysroot1 63cf0f0b-7503-4934-bca5-5c3dacb59487                
+├─sda4                                                                           
+├─sda5 ext3   1.0   pancfg   4e1e455a-0e33-41fb-a52c-04777f349828                
+├─sda6 ext3   1.0   panrepo  30522499-3291-4e9e-a508-cbf58c796331                
+├─sda7 swap   1                                                                  
+└─sda8 ext3   1.0   panlogs  3a42a906-2f1a-4015-a36b-80ff9dd490e4                

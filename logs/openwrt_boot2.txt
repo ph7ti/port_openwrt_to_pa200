@@ -1,0 +1,556 @@
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  8192 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05002993307110108
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:6 **
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+
+** Unable to read "/boot/vmlinux.oct2-mp" from ide 2:1 **
+## No elf image at address 0x20000000
+Octeon merlin# printenv
+bootcmd=$(kld); $(boot)
+bootdelay=5
+baudrate=9600
+download_baudrate=115200
+kernel=vmlinux.oct2-mp
+extra=quiet
+mem=2560
+console=console=ttyS0,9600n8
+rootfs=root=/dev/sda$(partition)
+kld=ext2load ide 2:$(kernel_partition) $(loadaddr) /boot/$(kernel)
+boot=bootoctlinux $(loadaddr) $(console) $(rw) mem=$(mem) $(rootfs) numcores=$(numcores) $(extra) mtdparts=$(mtdparts) init=/sbin/init_single_core
+mtdids=nor0=0
+bootloader_flash_update=protect off 0xbdc00000 0xbdcfffff; erase 0xbdc00000 0xbdcfffff; cp.b $(loadaddr) 0xbdc00000 0xFFFFF
+autoload=n
+loadaddr=0x20000000
+numcores=2
+stdin=serial
+stdout=serial
+stderr=serial
+ethact=octmgmt0
+mtdparts=phys_mapped_flash:1M(ub),2880k(maint),64k(sysroot0),64k(sysroot1),64k(U-boot-env),1M(ub-fs)
+mtdparts_jffs=mtdparts=0:1M,2880k,64k,64k,64k,1M,
+partition=1
+kernel_partition=1
+partition_jffs=nor0,1
+
+Environment size: 836/65532 bytes
+Octeon merlin# hmd
+CPU VCore:   +1.000 V (min =    +1.280 V, max =    +1.680 V)	ALARM  INT
+DDR V:       +1.576 V (min =    +1.048 V, max =    +1.448 V)	ALARM  INT
+VIN0:        +9.779 V (min =    +0.000 V, max =   +13.056 V)	         
+VIN1:        +2.976 V (min =    +0.000 V, max =    +4.080 V)	         
+VIN2:        +3.296 V (min =    +0.000 V, max =    +4.080 V)	         
+VIN3:        +2.512 V (min =    +0.000 V, max =    +4.080 V)	         
+5VCC:        +5.150 V (min =    +0.000 V, max =    +6.375 V)	         
+5VSB:        +5.125 V (min =    +0.000 V, max =    +6.375 V)	         
+VBAT:        +0.000 V (min =    +0.000 V, max =    +4.080 V)	         
+CPU Temp.:  +49   C (high =  +127 C, hyst =    +0 C) 	          
+SYS Temp.:  -31.5 C (high =   +80.0 C, hyst =   +75.0 C) 	          
+EXT Temp.:  -31.5 C (high =   +80.0 C, hyst =   +75.0 C) 	          
+
+Octeon merlin# cpld_reg display
+ MERLIN_CPLD_REG_VERSION (0) = 0x15
+ MERLIN_CPLD_REG_PWD_GOOD_STATUS (1) = 0xff
+ MERLIN_CPLD_REG_RESET_CTRL (2) = 0xff
+ MERLIN_CPLD_REG_LED_CTRL0 (3) = 0x1
+ MERLIN_CPLD_REG_LED_CTRL1 (4) = 0x0
+ MERLIN_CPLD_REG_GPIO_CAV (5) = 0x0
+ MERLIN_CPLD_REG_PW_SHUTDOWN (6) = 0x3
+ MERLIN_CPLD_REG_FAIL_SAFE_NOTIF (7) = 0x1
+ MERLIN_CPLD_REG_FAIL_SAFE_CTRL (8) = 0x0
+Octeon merlin# pci
+Scanning PCI devices on bus 0
+BusDevFun  VendorId   DeviceId   Device Class       Sub-Class
+_____________________________________________________________
+00.00.00   0x1095     0x3132     Mass storage controller 0x80
+Octeon merlin# ext2ls ide 2:2 /boot
+<DIR>       4096 .
+<DIR>       4096 ..
+        12506784 vmlinux.oct2-mp
+        33343136 vmlinux-initramfs.elf
+Octeon merlin# ext2load ide 2:2 0x20000000 /boot/vmlinux.oct2-mp
+Octeon merlin# ootoctlinux 0x20000000 numcores=2 mem=2560M
+Unknown command 'ootoctlinux' - try 'help'
+Octeon merlin# bootoctlinux 0x20000000 numcores=2 mem=2560M
+Unknown command 'bootoctlinux' - try 'help'
+Octeon merlin# ?
+?       - alias for 'help'
+askenv  - get environment variables from stdin
+autoscr - run script from memory
+base    - print or set address offset
+bootelf - Boot from an ELF image in memory
+bootoct - Boot from an Octeon Executive ELF image in memory
+bootoctelf - Boot a generic ELF image in memory. NOTE: This command does not support
+             simple executive applications, use bootoct for those.
+bootoctlinux - Boot from a linux ELF image in memory
+cmp     - memory compare
+coninfo - print console devices and informations
+cp      - memory copy
+cpld_reg - read/write/display cpld registers
+cpld_reg display - show all cpld registers
+cpld_reg read [0-a] - read an individual register
+cpld_reg write [0-a] [hex-value] - write an individual register
+crc32   - checksum calculation
+defaultenv - set environment to default values
+dhcp    - invoke DHCP client to obtain IP/boot params
+echo    - echo args to console
+eeprom  - EEPROM sub-system
+erase   - erase FLASH memory
+ext2exists  - determine if a file exists
+ext2load- load binary file from a Ext2 filesystem
+ext2ls  - list files in a directory (default /)
+ext2setpartiton  - sets the partition env based on symlinks
+fatinfo - print information about filesystem
+fatload - load binary file from a dos filesystem
+fatloadalloc - load binary file from a dos filesystem, and allocate
+          a named bootmem block for file data
+fatls   - list files in a directory (default /)
+flinfo  - print FLASH memory information
+freeprint    - Print list of free bootmem blocks
+go      - start application at address 'addr'
+help    - print online help
+hmd     - sensors display
+icrc32  - checksum calculation
+ide     - IDE sub-system
+iloop   - infinite loop on address range
+imd     - i2c memory display
+imm     - i2c memory modify (auto-incrementing)
+imw     - memory write (fill)
+inm     - memory modify (constant address)
+iprobe  - probe to discover valid I2C chip addresses
+itest	 - return true/false on integer compare
+jffs2chpart	- change active partition
+jffs2info	- print information about filesystems
+jffs2load	- load binary file from a filesystem image
+jffs2ls	- list files in a directory (default /)
+loop    - infinite loop on address range
+md      - memory display
+md5   - MD5 hash calculation
+mm      - memory modify (auto-incrementing)
+mtdparts- define flash/nand partitions
+mtest   - simple RAM test
+mw      - memory write (fill)
+namedalloc    - Allocate a named bootmem block
+namedfree    - Free a named bootmem block
+namedprint    - Print list of named bootmem blocks
+nm      - memory modify (constant address)
+pci     - list and access PCI Configuraton Space
+ping    - send ICMP ECHO_REQUEST to network host
+printenv- print environment variables
+protect - enable or disable FLASH write protection
+read64    - read 64 bit word from 64 bit address
+read64b    - read 8 bit word from 64 bit address
+read64l    - read 32 bit word from 64 bit address
+read64s    - read 16 bit word from 64 bit address
+read_cmp    - read and compare memory to val
+reset   - Perform RESET of the CPU
+run     - run commands in an environment variable
+saveenv - save environment variables to persistent storage
+setenv  - set environment variables
+sleep   - delay execution for some time
+tftpboot- boot image via network using TFTP protocol
+tlv_eeprom  - EEPROM data parsing/manipulation
+version - print monitor version
+write64    - write 64 bit word to 64 bit address
+write64b    - write 8 bit word to 64 bit address
+write64l    - write 32 bit word to 64 bit address
+write64s    - write 16 bit word to 64 bit address
+Octeon merlin# bootoctlinux 0x20000000
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0xd3e5d0
+## Loading Linux kernel with entry point: 0xffffffff81985308 ...
+Bootloader: Done loading app on coremask: 0x1
+[    0.000000] Linux version 6.6.159 (raph@bob-os) (mips64-openwrt-linux-musl-gcc (OpenWrt GCC 13.3.0 r0-34fa4b1) 13.3.0, GNU ld (GNU Binutils) 2.42) #0 SMP Thu Oct 29 20:36:30 2026
+[    0.000000] Skipping L2 locking due to reduced L2 cache size
+[    0.000000] CVMSEG size: 0 cache lines (0 bytes)
+[    0.000000] printk: bootconsole [early0] enabled
+[    0.000000] CPU0 revision is: 000d900a (Cavium Octeon II)
+[    0.000000] Kernel sections are not in the memory maps
+[    0.000000] Wasting 278528 bytes for tracking 4352 unused pages
+[    0.000000] Initrd not found or empty - disabling initrd
+[    0.000000] Using appended Device Tree.
+[    0.000000] UBNT board DTS pruning...
+[    0.000000] UBNT E200/E220 found, looking for mmc-slot@0
+[    0.000000] mmc-slot@0 not found
+[    0.000000] software IO TLB: SWIOTLB bounce buffer size adjusted to 64MB
+[    0.000000] software IO TLB: area num 1.
+[    0.000000] software IO TLB: mapped [mem 0x0000000001f06000-0x0000000005f06000] (64MB)
+[    0.000000] Primary instruction cache 37kB, virtually tagged, 37 way, 8 sets, linesize 128 bytes.
+[    0.000000] Primary data cache 32kB, 32-way, 8 sets, linesize 128 bytes.
+[    0.000000] Zone ranges:
+[    0.000000]   DMA32    [mem 0x0000000001100000-0x00000000efffffff]
+[    0.000000]   Normal   [mem 0x00000000f0000000-0x000000020fbfffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000001100000-0x0000000001e3dfff]
+[    0.000000]   node   0: [mem 0x0000000001f00000-0x0000000007efffff]
+[    0.000000]   node   0: [mem 0x0000000008200000-0x000000000fdfffff]
+[    0.000000]   node   0: [mem 0x0000000020000000-0x00000000efffffff]
+[    0.000000]   node   0: [mem 0x00000000f0001000-0x00000000ffffffff]
+[    0.000000]   node   0: [mem 0x0000000100001000-0x000000020fbfffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000001100000-0x000000020fbfffff]
+[    0.000000] On node 0, zone DMA32: 4352 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA32: 194 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA32: 768 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA32: 512 pages in unavailable ranges
+[    0.000000] On node 0, zone Normal: 1 pages in unavailable ranges
+[    0.000000] On node 0, zone Normal: 1 pages in unavailable ranges
+[    0.000000] On node 0, zone Normal: 1024 pages in unavailable ranges
+[    0.000000] percpu: Embedded 17 pages/cpu s28976 r8192 d32464 u69632
+[    0.000000] Kernel command line: console=ttyS0,9600n8 root=/dev/sda2 rootfstype=ext4,ext3,ext2 rootwait
+[    0.000000] Dentry cache hash table entries: 1048576 (order: 11, 8388608 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 2057639
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] Memory: 8137828K/8361200K available (8762K kernel code, 912K rwdata, 2252K rodata, 1308K init, 313K bss, 223372K reserved, 0K cma-reserved)
+[    0.000000] SLUB: HWalign=128, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=16 to nr_cpu_ids=1.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.000000] NR_IRQS: 127
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[  140.069606] clocksource: OCTEON_CVMCOUNT: mask: 0xffffffffffffffff max_cycles: 0xb881274fa3, max_idle_ns: 440795210636 ns
+[  140.200923] Calibrating delay loop (skipped) preset value.. 1600.00 BogoMIPS (lpj=8000000)
+[  140.299815] pid_max: default: 32768 minimum: 301
+[  140.358280] Mount-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[  140.446968] Mountpoint-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[  140.547875] RCU Tasks Trace: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[  140.656556] rcu: Hierarchical SRCU implementation.
+[  140.713625] rcu: 	Max phase no-delay instances is 1000.
+[  140.776487] smp: Bringing up secondary CPUs ...
+[  140.830293] smp: Brought up 1 node, 1 CPU
+[  140.881300] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[  140.997107] futex hash table entries: 256 (order: 3, 32768 bytes, linear)
+[  141.082283] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[  141.155463] PCIe: Initializing port 0
+[  143.198357] PCIe: Link timeout on port 0, probably the slot is empty
+[  143.272425] PCIe: Initializing port 1
+[  143.332964] PCIe: Port 1 link active, 1 lanes, speed gen1
+[  143.520978] SCSI subsystem initialized
+[  143.564286] usbcore: registered new interface driver usbfs
+[  143.629489] usbcore: registered new interface driver hub
+[  143.693009] usbcore: registered new device driver usb
+[  143.753403] EDAC MC: Ver: 3.0.0
+[  143.792602] PCI host bridge to bus 0000:00
+[  143.839844] pci_bus 0000:00: root bus resource [mem 0x1000000000000]
+[  143.915866] pci_bus 0000:00: root bus resource [io  0x0000]
+[  143.982526] pci_bus 0000:00: No busn resource found for root bus, will use [bus 00-ff]
+[  144.077683] pci_bus 0000:00: busn_res: [bus 00-ff] end is updated to 00
+[  144.156564] PCI host bridge to bus 0000:01
+[  144.205437] pci_bus 0000:01: root bus resource [mem 0x11c00f0000000-0x11c0fffffffff] (bus address [0xf0000000-0xfffffffff])
+[  144.338757] pci_bus 0000:01: root bus resource [io  0x100000000-0x1ffffffff] (bus address [0x0000-0xffffffff])
+[  144.458537] pci_bus 0000:01: No busn resource found for root bus, will use [bus 01-ff]
+[  144.553380] pci 0000:01:00.0: [1095:3132] type 00 class 0x018000
+[  144.625235] pci 0000:01:00.0: BAR 0 [mem 0x00000000-0x0000007f 64bit]
+[  144.702294] pci 0000:01:00.0: BAR 2 [mem 0x00000000-0x00003fff 64bit]
+[  144.779363] pci 0000:01:00.0: BAR 4 [io  0x100000000-0x10000007f]
+[  144.852287] pci 0000:01:00.0: ROM [mem 0x00000000-0x0007ffff pref]
+[  144.926336] pci 0000:01:00.0: supports D1 D2
+[  144.977867] pci_bus 0000:01: busn_res: [bus 01-ff] end is updated to 01
+[  145.056431] pci 0000:01:00.0: ROM [mem 0x11c00f0000000-0x11c00f007ffff pref]: assigned
+[  145.151206] pci 0000:01:00.0: BAR 2 [mem 0x11c0100000000-0x11c0100003fff 64bit]: assigned
+[  145.249132] pci 0000:01:00.0: BAR 0 [mem 0x11c0100004000-0x11c010000407f 64bit]: assigned
+[  145.347041] pci 0000:01:00.0: BAR 4 [io  0x100000000-0x10000007f]: assigned
+[  145.430704] clocksource: Switched to clocksource OCTEON_CVMCOUNT
+[  145.506362] NET: Registered PF_INET protocol family
+[  145.563095] IP idents hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[  145.663560] tcp_listen_portaddr_hash hash table entries: 4096 (order: 4, 65536 bytes, linear)
+[  145.763777] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[  145.856401] TCP established hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[  145.951927] TCP bind hash table entries: 65536 (order: 9, 2097152 bytes, linear)
+[  146.041707] TCP: Hash tables configured (established 65536 bind 65536)
+[  146.118213] MPTCP token hash table entries: 8192 (order: 6, 196608 bytes, linear)
+[  146.207635] UDP hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[  146.288864] UDP-Lite hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[  146.375681] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[  146.442867] PCI: CLS 0 bytes, default 128
+[  146.498081] workingset: timestamp_bits=46 max_order=21 bucket_order=0
+[  146.583979] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[  146.652869] jffs2: version 2.2 (NAND) (SUMMARY) (LZMA) (RTIME) (CMODE_PRIORITY) (c) 2001-2006 Red Hat, Inc.
+[  146.775991] gpio gpiochip0: Static allocation of GPIO base is deprecated, use dynamic allocation.
+[  146.880449] octeon_gpio 1070000000800.gpio-controller: OCTEON GPIO driver probed.
+[  146.970117] Serial: 8250/16550 driver, 2 ports, IRQ sharing disabled
+[  147.046762] printk: console [ttyS0] disabled
+[  147.097223] 1180000000800.serial: ttyS0 at MMIO 0x1180000000800 (irq = 34, base_baud = 50000000) is a OCTEON
+[  147.214678] printk: console [ttyS0] enabled
+[  147.214678] printk: console [ttyS0] enabled
+[  147.314725] printk: bootconsole [early0] disabled
+[  147.314725] printk: bootconsole [early0] disabled
+[  147.433517] 1180000000c00.serial: ttyS1 at MMIO 0x1180000000c00 (irq = 35, base_baud = 50000000) is a OCTEON
+[  147.554660] octeon_rng octeon_rng: Octeon Random Number Generator
+[  147.627886] random: crng init done
+[  147.676248] loop: module loaded
+[  147.714200] sata_sil24 0000:01:00.0: enabling device (0000 -> 0003)
+[  147.792520] scsi host0: sata_sil24
+[  147.834449] scsi host1: sata_sil24
+[  147.875638] ata1: SATA max UDMA/100 host m128@0x11c0100004000 port 0x11c0100000000 irq 109
+[  147.974762] ata2: SATA max UDMA/100 host m128@0x11c0100004000 port 0x11c0100002000 irq 109
+[  148.074042] Driver 'pata_octeon_cf' needs updating - please use bus_type methods
+[  148.167390] mdio_octeon 1180000001800.mdio: Probed
+[  148.225348] mdio_octeon 1180000001900.mdio: Probed
+[  148.283994] usbcore: registered new interface driver usb-storage
+[  148.355999] i2c_dev: i2c /dev entries driver
+[  148.407593] i2c-octeon 1180000001000.i2c: probed
+[  148.463244] i2c-octeon 1180000001200.i2c: probed
+[  148.518729] octeon_wdt: Initial granularity 5 Sec
+[  148.581735] ehci-platform 16f0000000000.ehci: EHCI Host Controller
+[  148.655910] ehci-platform 16f0000000000.ehci: new USB bus registered, assigned bus number 1
+[  148.756159] ehci-platform 16f0000000000.ehci: irq 56, io mem 0x16f0000000000
+[  148.851228] ohci-platform 16f0000000400.ohci: Generic Platform OHCI controller
+[  148.937870] ohci-platform 16f0000000400.ohci: new USB bus registered, assigned bus number 2
+[  149.038082] ohci-platform 16f0000000400.ohci: irq 56, io mem 0x16f0000000400
+[  149.133363] ehci-platform 16f0000000000.ehci: USB 2.0 started, EHCI 1.00
+[  149.214583] EDAC DEVICE0: Giving out device to module octeon-cpu controller cache: DEV octeon_pc_edac (INTERRUPT)
+[  149.337821] EDAC DEVICE1: Giving out device to module octeon-l2c controller octeon_l2c_err: DEV octeon_l2c_edac (POLLED)
+[  149.468333] EDAC MC0: Giving out device to module octeon-lmc controller co_lmc_err: DEV octeon_lmc_edac.0 (POLLED)
+[  149.594969] Interface 0 has 4 ports (SGMII)
+[  149.647697] NET: Registered PF_INET6 protocol family
+[  149.713280] hub 1-0:1.0: USB hub found
+[  149.762297] hub 1-0:1.0: 2 ports detected
+[  149.811561] hub 2-0:1.0: USB hub found
+[  149.857998] hub 2-0:1.0: 2 ports detected
+[  149.907124] Segment Routing with IPv6
+[  149.951043] In-situ OAM (IOAM) with IPv6
+[  149.998132] NET: Registered PF_PACKET protocol family
+[  150.059925] 8021q: 802.1Q VLAN Support v1.8
+[  150.156632] OF: fdt: not creating '/sys/firmware/fdt': CRC check failed
+[  150.960807] ata1: SATA link up 3.0 Gbps (SStatus 123 SControl 0)
+[  151.033175] ata1.00: ATA-9: Virtium - StorFly VSFA25RC016G-201, L0629A, max UDMA/133
+[  151.126014] ata1.00: 31122240 sectors, multi 1: LBA48 NCQ (depth 31/32)
+[  151.205702] ata1.00: configured for UDMA/100
+[  151.257192] scsi 0:0:0:0: Direct-Access     ATA      Virtium - StorFl 9A   PQ: 0 ANSI: 5
+[  151.355273] sd 0:0:0:0: [sda] 31122240 512-byte logical blocks: (15.9 GB/14.8 GiB)
+[  151.446061] sd 0:0:0:0: [sda] Write Protect is off
+[  151.503544] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, doesn't support DPO or FUA
+[  151.612076] sd 0:0:0:0: [sda] Preferred minimum I/O size 512 bytes
+[  151.688237]  sda: sda1 sda2 sda3
+[  151.727343] sd 0:0:0:0: [sda] Attached SCSI disk
+[  153.720719] ata2: SATA link down (SStatus 0 SControl 0)
+[  153.793078] EXT4-fs (sda2): mounted filesystem 256d7d36-44f7-48c9-a514-231b33f8f4d5 ro with ordered data mode. Quota mode: disabled.
+[  153.935984] VFS: Mounted root (ext4 filesystem) readonly on device 8:2.
+[  154.015807] Freeing unused kernel image (initmem) memory: 1308K
+[  154.086799] This architecture does not have kernel memory protection.
+[  154.164009] Run /sbin/init as init process
+[  154.261340] init: Console is alive
+[  154.302347] init: - watchdog -
+[  154.373095] kmodloader: loading kernel modules from /etc/modules-boot.d/*
+[  154.461616] kmodloader: done loading kernel modules from /etc/modules-boot.d/*
+[  154.558545] init: - preinit -
+Press the [f] key and hit [enter] to enter failsafe mode
+Press the [1], [2], [3] or [4] key and hit [enter] to select the debug level
+[  158.982676] mount_root: mounting /dev/root with options 
+[  159.074338] EXT4-fs (sda2): re-mounted 256d7d36-44f7-48c9-a514-231b33f8f4d5 r/w.
+[  159.179756] urandom-seed: Seed file not found (/etc/urandom.seed)
+[  159.268918] procd: - early -
+[  159.304180] procd: - watchdog -
+[  159.896954] procd: - watchdog -
+[  159.935520] procd: - ubus -
+[  160.022778] procd: - init -
+Please press Enter to activate this console.
+[  160.570793] kmodloader: loading kernel modules from /etc/modules.d/*
+[  160.735286] mdio_netlink: loading out-of-tree module taints kernel.
+[  160.939824] PPP generic driver version 2.4.2
+[  161.061378] NET: Registered PF_PPPOX protocol family
+[  161.184955] kmodloader: done loading kernel modules from /etc/modules.d/*
+[  161.544796] urngd: v1.0.2 started.
+[  169.649770] ------------[ cut here ]------------
+[  169.705154] WARNING: CPU: 0 PID: 1434 at arch/mips/cavium-octeon/executive/cvmx-helper-board.c:217 __cvmx_helper_board_link_get+0x1ac/0x1b8
+[  169.855314] Using deprecated link status - please update your DT
+[  169.855320] Modules linked in: pppoe ppp_async nft_fib_inet nf_flow_table_inet pppox ppp_generic nft_reject_ipv6 nft_reject_ipv4 nft_reject_inet nft_reject nft_redir nft_quota nft_numgen nft_nat nft_masq nft_log nft_limit nft_hash nft_flow_offload nft_fib_ipv6 nft_fib_ipv4 nft_fib nft_ct nft_chain_nat nf_tables nf_nat nf_flow_table nf_conntrack slhc nfnetlink nf_reject_ipv6 nf_reject_ipv4 nf_log_syslog nf_defrag_ipv6 nf_defrag_ipv4 mdio_netlink(O) libcrc32c crc_ccitt dwc3_octeon dwc3
+[  170.441197] CPU: 0 PID: 1434 Comm: netifd Tainted: G           O       6.6.159 #0
+[  170.530892] Stack : ffffffff81c63cc8 0000000010008ce0 8000000005fcb558 8000000100052700
+[  170.626848]         0000000000000000 80000000f11a7950 ffffffff81a7b728 80000000f11a7910
+[  170.722799]         0000000000000000 c0000000ffffefff 0000000000000001 ffffffffffffffea
+[  170.818750]         00000000000000cd ffffffff81bf3ae0 fffffffffffe0000 80000000f11a7795
+[  170.914701]         ffffffff81a7b728 0000000000000001 0000000000000009 00000000000000d9
+[  171.010651]         ffffffff8110a7d4 0000000000000009 ffffffff81a5bce0 000000fffba872b8
+[  171.106602]         80000001711a7787 ffffffff815b2aa8 0000000000000000 0000000000000000
+[  171.202554]         80000000f11a4000 80000000f11a7950 000000000000002c ffffffff8195c5e0
+[  171.298504]         0000000000000000 0000000000000000 0000000000000000 0059cee1738c5b59
+[  171.394456]         ffffffff81a7b728 ffffffff811197c8 8000000100405b00 ffffffff8195c544
+[  171.490406]         ...
+[  171.519683] Call Trace:
+[  171.548951] [<ffffffff811197c8>] show_stack+0x28/0xf0
+[  171.609489] [<ffffffff8195c5e0>] dump_stack_lvl+0x58/0x78
+[  171.674184] [<ffffffff811376c4>] __warn+0xac/0xe0
+[  171.730547] [<ffffffff811378ac>] warn_slowpath_fmt+0x1b4/0x1c0
+[  171.800452] [<ffffffff8110a7d4>] __cvmx_helper_board_link_get+0x1ac/0x1b8
+[  171.881814] [<ffffffff8170a8b0>] cvm_oct_common_open+0x208/0x268
+[  171.953801] [<ffffffff8174ac3c>] __dev_open+0x10c/0x1b8
+[  172.016415] [<ffffffff8174b138>] __dev_change_flags+0x1b8/0x240
+[  172.087361] [<ffffffff8174b1e8>] dev_change_flags+0x28/0x78
+[  172.154141] [<ffffffff8177fb40>] dev_ioctl+0x2e8/0x5f8
+[  172.215706] [<ffffffff81714430>] sock_ioctl+0x3b0/0x498
+[  172.278312] [<ffffffff813190cc>] sys_ioctl+0x1ec/0xbc8
+[  172.339877] [<ffffffff8112288c>] syscall_common+0x34/0x58
+[  172.404575] 
+[  172.422429] ---[ end trace 0000000000000000 ]---
+[  172.628732] br-lan: port 1(lan1) entered blocking state
+[  172.691416] br-lan: port 1(lan1) entered disabled state
+[  172.754100] octeon_ethernet 11800a0000000.pip lan1: entered allmulticast mode
+[  172.839908] octeon_ethernet 11800a0000000.pip lan1: entered promiscuous mode
+[  173.031789] br-lan: port 2(lan2) entered blocking state
+[  173.094489] br-lan: port 2(lan2) entered disabled state
+[  173.157170] octeon_ethernet 11800a0000000.pip lan2: entered allmulticast mode
+[  173.242967] octeon_ethernet 11800a0000000.pip lan2: entered promiscuous mode
+[  173.327580] br-lan: port 2(lan2) entered blocking state
+[  173.390212] br-lan: port 2(lan2) entered forwarding state
+[  173.510969] br-lan: port 2(lan2) entered disabled state
+[  173.631104] br-lan: port 3(lan3) entered blocking state
+[  173.693805] br-lan: port 3(lan3) entered disabled state
+[  173.756489] octeon_ethernet 11800a0000000.pip lan3: entered allmulticast mode
+[  173.966970] octeon_ethernet 11800a0000000.pip lan3: entered promiscuous mode
+[  174.051711] br-lan: port 3(lan3) entered blocking state
+[  174.114356] br-lan: port 3(lan3) entered forwarding state
+[  174.571340] br-lan: port 3(lan3) entered disabled state
+
+
+
+BusyBox v1.36.1 (2026-10-29 20:36:30 UTC) built-in shell (ash)
+
+  _______                     ________        __
+ |       |.-----.-----.-----.|  |  |  |.----.|  |_
+ |   -   ||  _  |  -__|     ||  |  |  ||   _||   _|
+ |_______||   __|_____|__|__||________||__|  |____|
+          |__| W I R E L E S S   F R E E D O M
+ -----------------------------------------------------
+ OpenWrt 24.10-SNAPSHOT, r0-34fa4b1
+ -----------------------------------------------------
+=== WARNING! =====================================
+There is no root password defined on this device!
+Use the "passwd" command to set up a new password
+in order to prevent unauthorized SSH logins.
+--------------------------------------------------
+root@OpenWrt:~# uname -a
+Linux OpenWrt 6.6.159 #0 SMP Thu Oct 29 20:36:30 2026 mips64 GNU/Linux
+root@OpenWrt:~# free -fh
+              total        used        free      shared  buff/cache   available
+Mem:        8139136       36120     8087904         196       15112     8044820
+Swap:             0           0           0
+root@OpenWrt:~# df -h
+Filesystem                Size      Used Available Use% Mounted on
+/dev/root                 1.9G     67.7M      1.8G   4% /
+tmpfs                     3.9G    196.0K      3.9G   0% /tmp
+tmpfs                   512.0K         0    512.0K   0% /dev
+root@OpenWrt:~# cat /proc/cmdline
+console=ttyS0,9600n8 root=/dev/sda2 rootfstype=ext4,ext3,ext2 rootwait
+root@OpenWrt:~# ip -br link
+BusyBox v1.36.1 (2026-10-29 20:36:30 UTC) multi-call binary.
+
+Usage: ip [OPTIONS] address|route|link|neigh|rule [ARGS]
+
+OPTIONS := -f[amily] inet|inet6|link | -o[neline]
+
+ip addr add|del IFADDR dev IFACE | show|flush [dev IFACE] [to PREFIX]
+ip route list|flush|add|del|change|append|replace|test ROUTE
+ip link set IFACE [up|down] [arp on|off] [multicast on|off]
+	[promisc on|off] [mtu NUM] [name NAME] [qlen NUM] [address MAC]
+	[master IFACE | nomaster] [netns PID]
+ip neigh show|flush [to PREFIX] [dev DEV] [nud STATE]
+ip rule [list] | add|del SELECTOR ACTION
+root@OpenWrt:~# ip a
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host 
+       valid_lft forever preferred_lft forever
+2: mgmt0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:00 brd ff:ff:ff:ff:ff:ff
+3: lan0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:01 brd ff:ff:ff:ff:ff:ff
+4: lan1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel master br-lan state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:02 brd ff:ff:ff:ff:ff:ff
+5: lan2: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel master br-lan state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:03 brd ff:ff:ff:ff:ff:ff
+6: lan3: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel master br-lan state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:04 brd ff:ff:ff:ff:ff:ff
+7: br-lan: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:02 brd ff:ff:ff:ff:ff:ff
+    inet 192.168.1.1/24 brd 192.168.1.255 scope global br-lan
+       valid_lft forever preferred_lft forever
+    inet6 fd35:55d:7bab::1/60 scope global noprefixroute 
+       valid_lft forever preferred_lft forever
+    inet6 fe80::b60c:25ff:fe38:e502/64 scope link 
+       valid_lft forever preferred_lft forever
+root@OpenWrt:~# ilspci -nn
+01:00.0 Mass storage controller [0180]: Silicon Image, Inc. SiI 3132 Serial ATA Raid II Controller [1095:3132] (rev 01)
+root@OpenWrt:~# i2cdrtectetect -y 0
+Warning: Can't use SMBus Quick Write command, will skip some addresses
+     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
+00:                                                 
+10:                                                 
+20:                                                 
+30: 30 31 -- -- -- -- -- --                         
+40:                                                 
+50: 50 51 -- -- 54 -- -- 57 -- -- -- -- -- -- -- -- 
+60:                                                 
+70:                                                 
+root@OpenWrt:~# root@OpenWrt:~# i2cdetect -y 01
+Warning: Can't use SMBus Quick Write command, will skip some addresses
+     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
+00:                                                 
+10:                                                 
+20:                                                 
+30: -- -- -- -- -- -- -- --                         
+40:                                                 
+50: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
+60:                                                 
+70:                                                 
+root@OpenWrt:~# ls -lhaa /sysroot@OpenWrt:~# ls -la /sys/buroot@OpenWrt:~# ls -la /sys/bus/mdroot@OpenWrt:~# ls -la /sys/bus/mdio_bus/deroot@OpenWrt:~# ls -la /sys/bus/mdio_bus/devices/
+drwxr-xr-x    2 root     root             0 Jan  1  1970 .
+drwxr-xr-x    4 root     root             0 Jan  1  1970 ..
+root@OpenWrt:~# or b in $(mdio); do echo "=== MDIO $b ==="; mdio "$b"; donefor b in $(mdio); do echo "=== MDIO $b ==="; mdio "$b"; doneor b in $(mdio); do echo "=== MDIO $b ==="; mdio "$b"; done
+=== MDIO 8001180000001800 ===
+ DEV      PHY-ID  LINK
+0x00  0x01410e31  down
+0x01  0x01410e31  down
+0x02  0x01410e31  down
+0x03  0x01410e31  down
+=== MDIO 8001180000001900 ===
+ DEV      PHY-ID  LINK
+0x00  0x0143bc31  down
+=== MDIO fixed-0 ===
+ DEV      PHY-ID  LINK
+root@OpenWrt:~# powertoff
+root@OpenWrt:~# [  378.718327] octeon_ethernet 11800a0000000.pip lan1: left allmulticast mode
+[  378.800819] octeon_ethernet 11800a0000000.pip lan1: left promiscuous mode
+[  378.882268] br-lan: port 1(lan1) entered disabled state
+[  378.992841] octeon_ethernet 11800a0000000.pip lan2: left allmulticast mode
+[  379.075330] octeon_ethernet 11800a0000000.pip lan2: left promiscuous mode
+[  379.156756] br-lan: port 2(lan2) entered disabled state
+[  379.247313] octeon_ethernet 11800a0000000.pip lan3: left allmulticast mode
+[  379.329790] octeon_ethernet 11800a0000000.pip lan3: left promiscuous mode
+[  379.411232] br-lan: port 3(lan3) entered disabled state
+[  381.129556] EXT4-fs (sda2): re-mounted 256d7d36-44f7-48c9-a514-231b33f8f4d5 ro.
+[  384.273905] sd 0:0:0:0: [sda] Synchronizing SCSI cache
+[  384.338352] reboot: System halted

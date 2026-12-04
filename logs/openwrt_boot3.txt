@@ -1,0 +1,159 @@
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  8192 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05002993307110108
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:3 **
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0xd4e6d0
+## Loading Linux kernel with entry point: 0xffffffff8198bd08 ...
+Bootloader: Done loading app on coremask: 0x3
+[    0.000000] Linux version 6.6.159 (raph@bob-os) (mips64-openwrt-linux-musl-gcc (OpenWrt GCC 13.3.0 r0-34fa4b1) 13.3.0, GNU ld (GNU Binutils) 2.42) #0 SMP Thu Oct 29 20:36:30 2026
+[    0.000000] Skipping L2 locking due to reduced L2 cache size
+[    0.000000] CVMSEG size: 0 cache lines (0 bytes)
+[    0.000000] printk: bootconsole [early0] enabled
+[    0.000000] CPU0 revision is: 000d900a (Cavium Octeon II)
+[    0.000000] Kernel sections are not in the memory maps
+[    0.000000] Wasting 278528 bytes for tracking 4352 unused pages
+[    0.000000] Initrd not found or empty - disabling initrd
+[    0.000000] Using appended Device Tree.
+[    0.000000] UBNT board DTS pruning...
+[    0.000000] UBNT E200/E220 found, looking for mmc-slot@0
+[    0.000000] mmc-slot@0 not found
+[    0.000000] Kernel panic - not syncing: early_init_dt_alloc_memory_arch: Failed to allocate 4712 bytes align=0x40
+[    0.000000] Rebooting in 1 seconds..
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  8192 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05002993307110108
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:3 **
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0xd4e6d0
+## Loading Linux kernel with entry point: 0xffffffff8198bd08 ...
+Bootloader: Done loading app on coremask: 0x3
+[    0.000000] Linux version 6.6.159 (raph@bob-os) (mips64-openwrt-linux-musl-gcc (OpenWrt GCC 13.3.0 r0-34fa4b1) 13.3.0, GNU ld (GNU Binutils) 2.42) #0 SMP Thu Oct 29 20:36:30 2026
+[    0.000000] Skipping L2 locking due to reduced L2 cache size
+[    0.000000] CVMSEG size: 0 cache lines (0 bytes)
+[    0.000000] printk: bootconsole [early0] enabled
+[    0.000000] CPU0 revision is: 000d900a (Cavium Octeon II)
+[    0.000000] Kernel sections are not in the memory maps
+[    0.000000] Wasting 278528 bytes for tracking 4352 unused pages
+[    0.000000] Initrd not found or empty - disabling initrd
+[    0.000000] Using appended Device Tree.
+[    0.000000] UBNT board DTS pruning...
+[    0.000000] UBNT E200/E220 found, looking for mmc-slot@0
+[    0.000000] mmc-slot@0 not found
+[    0.000000] Kernel panic - not syncing: early_init_dt_alloc_memory_arch: Failed to allocate 4712 bytes align=0x40
+[    0.000000] Rebooting in 1 seconds..
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  8192 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05002993307110108
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:3 **
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0xd4e6d0
+## Loading Linux kernel with entry point: 0xffffffff8198bd08 ...
+Bootloader: Done loading app on coremask: 0x3
+[    0.000000] Linux version 6.6.159 (raph@bob-os) (mips64-openwrt-linux-musl-gcc (OpenWrt GCC 13.3.0 r0-34fa4b1) 13.3.0, GNU ld (GNU Binutils) 2.42) #0 SMP Thu Oct 29 20:36:30 2026
+[    0.000000] Skipping L2 locking due to reduced L2 cache size
+[    0.000000] CVMSEG size: 0 cache lines (0 bytes)
+[    0.000000] printk: bootconsole [early0] enabled
+[    0.000000] CPU0 revision is: 000d900a (Cavium Octeon II)
+[    0.000000] Kernel sections are not in the memory maps
+[    0.000000] Wasting 278528 bytes for tracking 4352 unused pages
+[    0.000000] Initrd not found or empty - disabling initrd
+[    0.000000] Using appended Device Tree.
+[    0.000000] UBNT board DTS pruning...
+[    0.000000] UBNT E200/E220 found, looking for mmc-slot@0
+[    0.000000] mmc-slot@0 not found
+[    0.000000] Kernel panic - not syncing: early_init_dt_alloc_memory_arch: Failed to allocate 4712 bytes align=0x40
+[    0.000000] Rebooting in 1 seconds..
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.

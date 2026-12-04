@@ -1,0 +1,415 @@
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  4096 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05003021608030061
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+Entry: mEntry: maEntry: maiEntry: mainEntry: maint
+
+Booting to maint mode.
+
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0x974d80
+## Loading Linux kernel with entry point: 0xffffffff81105cd0 ...
+Bootloader: Done loading app on coremask: 0x3
+Linux version 2.6.32.13-oct2-mp-4.1.5.0.5 (build@cobalt.paloaltonetworks.local) (gcc version 4.3.3 (Cavium Networks Version: 2_0_0 build 99) ) #4 SMP Fri Mar 9 16:35:06 PST 2012
+CVMSEG size: 2 cache lines (256 bytes)
+Cavium Networks SDK-2.0
+bootconsole [early0] enabled
+CPU revision is: 000d900a (Cavium Octeon II)
+Checking for the multiply/shift bug... no.
+Checking for the daddiu bug... no.
+Determined physical RAM map:
+ memory: 0000000000041000 @ 00000000019cf000 (usable after init)
+ memory: 0000000006400000 @ 0000000001b00000 (usable)
+ memory: 0000000007c00000 @ 0000000008200000 (usable)
+ memory: 0000000032000000 @ 0000000020000000 (usable)
+x1226 0-006f: power failure detected, please set the clock
+x1226 0-006f: hctosys: invalid date/time
+/bin/cp: cannot stat `/opt/dpfs/boot': No such file or directory
+adduser: unable to lock password file
+INIT: version 2.86 booting
+
+		Welcome to PanOS
+Starting udev: [  OK  ]
+Setting clock  (utc): Mon Nov 29 16:00:20 PST 1999 [  OK  ]
+Setting hostname PA-200:  [  OK  ]
+Checking filesystems:
+   Running filesystem check on pancfg: [  OK  ]
+   Running filesystem check on panrepo: [  OK  ]
+[  OK  ]
+Remounting root filesystem in read-write mode:  [  OK  ]
+mount: can't find / in /etc/fstab or /etc/mtab
+Enabling /etc/fstab swaps:  [  OK  ]
+INIT: Entering runlevel: 3
+Entering non-interactive startup
+Starting Networking: [  OK  ]
+Starting system logger: [  OK  ]
+Starting kernel logger: [  OK  ]
+Starting portmap: [  OK  ]
+Starting NFS statd: [  OK  ]
+Starting panhttpd:  [  OK  ]
+Starting sshd: [  OK  ]
+Starting ha-sshd: [  OK  ]
+Starting xinetd: [  OK  ]
+Starting ntpd: [  OK  ]
+Starting NFS services:  [  OK  ]
+Starting NFS daemon: [  OK  ]
+Starting NFS mountd: [  OK  ]
+Starting PAN Software: merlin_port_link: module license 'Proprietary' taints kernel.
+Disabling lock debugging due to kernel taint
+[  OK  ]
+
+ Welcome to the Maintenance Recovery Tool
+Welcome to maintenance mode. For support please contact Palo Alto
+Networks.
+
+	  866-898-9087 or support@paloaltonetworks.com
+
+
+< Continue                                                                     > Q=Quit,  Up/Down=Navigate,  ENTER=Select,  ESC=Back Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason                                                     >< Get System Info>< Factory Reset>< Set FIPS Mode>< Set CCEAL4 Mode>< FSCK (Disk Check)>< Log Files>< Bootloader Recovery>< Disk Image>< Select Running Config>< Content Rollback>< Set IP Address>< Diagnostics>< Debug Reboot>< Reboot> Q=Quit,  Up/Down=Navigate,  ENTER=Select,  ESC=Back< Maintenance Entry Reason                                                     >< Get System Info                                                              >
+
+ Diag System Information
+
+
+Extracted System Information:
+
+    Platform:  200    Model:  PA-200    Serial Number:  001606018511    Revision Version:  1.0    Active Sysroot:  sysroot0    Active Version:  4.1.6    U-boot Version:  4.1.6.0-7    IP address:  192.168.1.1    Netmask:  255.255.255.0    Default GW:  *    Current Pan App Content Version:  255-1052    Date:  Mon Nov 29 16:00:59 PST 1999All information extracted
+
+
+< Back                                                                         >Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason   >< Get System Info                                                              >< Factory Reset   >< Set FIPS Mode   >< Set CCEAL4 Mode               >< FSCK (Disk Check)       >< Log Files                  >< Bootloader Recovery     >< Disk Image                  >< Select Running Config     >< Content Rollback         >< Set IP Address  >< Diagnostics                                 >< Debug Reboot                         >< Reboot>
+
+
+ Q=Quit,  Up/Down=Navigate,  ENTER=Select,  ESC=Back< Get System Info                                                              >< Factory Reset                                                                > Factory Reset
+
+WARNING: Performing a factory reset will remove all logs and configuration.
+
+Using Image:
+   (X) panos-4.1.6
+
+< Factory Reset  
+
+< Advanced 
+
+
+
+
+
+
+
+   (
+
+< Factory Reset                                                                >< Factory Reset                                                                >< Advanced                                                                     >Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason>< Get System Info>< Factory Reset                                                                >< Set FIPS Mode>Set CCEAL4 Mode
+< FSCK (Disk Check)>< Log Files                                                                    >< Bootloader Recovery>< Disk Image>< Select Running Config>< Content Rollback>< Set IP Address>< Diagnostics>< Debug Reboot>< Reboot>< Factory Reset                                                                >< Set FIPS Mode                                                                >< Set FIPS Mode                                                                >< Set CCEAL4 Mode                                                              >< Set CCEAL4 Mode                                                              >< FSCK (Disk Check)                                                            >< FSCK (Disk Check)                                                            >< Log Files                                                                    >< Log Files                                                                    >< Bootloader Recovery                                                          >< Log Files                                                                    >< Bootloader Recovery                                                          >< FSCK (Disk Check)                                                            >< Log Files                                                                    >< Set CCEAL4 Mode                                                              >< FSCK (Disk Check)                                                            >< Set FIPS Mode                                                                >< Set CCEAL4 Mode                                                              >< Get System Info                                                              >< Set FIPS Mode                                                                >< Maintenance Entry Reason                                                     >< Get System Info                                                              >        Maintenance Entry Reason
+
+Entry Reason:
+
+No error entry reason detected.
+
+
+Corrective Action:
+
+No action required.
+
+
+
+
+
+
+
+Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason                                                     >< Get System Info              >< Factory Reset>< Set FIPS Mode>< Set CCEAL4 Mode                                                              >< FSCK (Disk Check)>< Log Files        >< Bootloader Recovery>< Disk Image>< Select Running Config>< Content Rollback>< Set IP Address>< Diagnostics>< Debug Reboot>< Reboot>< Maintenance Entry Reason                                                     >< Get System Info                                                              >< Get System Info                                                              >< Factory Reset                                                                >< Factory Reset                                                                >< Set FIPS Mode                                                                >< Set FIPS Mode                                                                >< Set CCEAL4 Mode                                                              >< Set CCEAL4 Mode                                                              >< FSCK (Disk Check)                                                            >< FSCK (Disk Check)                                                            >< Log Files                                                                    >< Log Files                                                                    >< Bootloader Recovery                                                          >< Bootloader Recovery                                                          >< Disk Image                                                                   >< Disk Image                                                                   >< Select Running Config                                                        >< Select Running Config                                                        >< Content Rollback                                                             >< Content Rollback                                                             >< Set IP Address                                                               >< Set IP Address                                                               >< Diagnostics                                                                  >	Advanced Password
+
+
+
+Enter password for advanced options:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Password incorrect!  Try again.Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason>< Get System Info                   >< Factory Reset>< Set FIPS Mode>< Set CCEAL4 Mode>< FSCK (Disk Check)            >< Log Files>< Bootloader Recovery>< Disk Image>< Select Running Config>< Content Rollback>< Set IP Address>< Diagnostics                                                                  >< Debug Reboot>< Reboot>< Diagnostics                                                                  >< Debug Reboot                                                                 >INIT: INIT: Sending processes the TERM signal
+Stopping PAN Software: [  OK  ]
+Shutting down NFS mountd: [  OK  ]
+Shutting down NFS daemon: nfsd: last server has exited, flushing export cache
+[  OK  ]
+Shutting down NFS services:  [  OK  ]
+Stopping ha-sshd: [  OK  ]
+Stopping sshd: [  OK  ]
+Stopping xinetd: [  OK  ]
+Shutting down ntpd: [  OK  ]
+Stopping NFS statd: [  OK  ]
+Stopping portmap: [  OK  ]
+Shutting down kernel logger: [  OK  ]
+Shutting down system logger: [  OK  ]
+Stopping Networking: SIOCGIFFLAGS: No such device
+[  OK  ]
+Starting killall:  [  OK  ]
+Sending all processes the TERM signal... 
+Sending all processes the KILL signal... 
+Saving random seed:  
+Syncing hardware clock to system time 
+Unmounting pipe file systems:  
+Unmounting file systems:  
+Please stand by while rebooting the system...
+sd 0:0:0:0: [sda] Synchronizing SCSI cache
+Restarting system.
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  4096 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05003021608030061
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+Entry: mEntry: maEntry: maiEntry: mainEntry: maint
+
+Booting to maint mode.
+
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0x974d80
+## Loading Linux kernel with entry point: 0xffffffff81105cd0 ...
+Bootloader: Done loading app on coremask: 0x3
+Linux version 2.6.32.13-oct2-mp-4.1.5.0.5 (build@cobalt.paloaltonetworks.local) (gcc version 4.3.3 (Cavium Networks Version: 2_0_0 build 99) ) #4 SMP Fri Mar 9 16:35:06 PST 2012
+CVMSEG size: 2 cache lines (256 bytes)
+Cavium Networks SDK-2.0
+bootconsole [early0] enabled
+CPU revision is: 000d900a (Cavium Octeon II)
+Checking for the multiply/shift bug... no.
+Checking for the daddiu bug... no.
+Determined physical RAM map:
+ memory: 0000000000041000 @ 00000000019cf000 (usable after init)
+ memory: 0000000006400000 @ 0000000001b00000 (usable)
+ memory: 0000000007c00000 @ 0000000008200000 (usable)
+ memory: 0000000032000000 @ 0000000020000000 (usable)
+/bin/cp: cannot stat `/opt/dpfs/boot': No such file or directory
+adduser: unable to lock password file
+INIT: version 2.86 booting
+
+		Welcome to PanOS
+Starting udev: [  OK  ]
+Setting clock  (utc): Wed Nov 29 16:03:29 PST 2000 [  OK  ]
+Setting hostname PA-200:  [  OK  ]
+Checking filesystems:
+   Running filesystem check on pancfg: [  OK  ]
+   Running filesystem check on panrepo: [  OK  ]
+[  OK  ]
+Remounting root filesystem in read-write mode:  [  OK  ]
+mount: can't find / in /etc/fstab or /etc/mtab
+Enabling /etc/fstab swaps:  [  OK  ]
+INIT: Entering runlevel: 3
+Entering non-interactive startup
+Starting Networking: [  OK  ]
+Starting system logger: [  OK  ]
+Starting kernel logger: [  OK  ]
+Starting portmap: [  OK  ]
+Starting NFS statd: [  OK  ]
+Starting panhttpd:  [  OK  ]
+Starting sshd: [  OK  ]
+Starting ha-sshd: [  OK  ]
+Starting xinetd: [  OK  ]
+Starting ntpd: [  OK  ]
+Starting NFS services:  [  OK  ]
+Starting NFS daemon: [  OK  ]
+Starting NFS mountd: [  OK  ]
+Starting PAN Software: merlin_port_link: module license 'Proprietary' taints kernel.
+Disabling lock debugging due to kernel taint
+[  OK  ]
+
+ Welcome to the Maintenance Recovery Tool
+Welcome to maintenance mode. For support please contact Palo Alto
+Networks.
+
+	  866-898-9087 or support@paloaltonetworks.com
+
+
+< Continue                                                                     > Q=Quit,  Up/Down=Navigate,  ENTER=Select,  ESC=Back Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason                                                     >< Get System Info>< Factory Reset>< Set FIPS Mode>< Set CCEAL4 Mode>< FSCK (Disk Check)>< Log Files>< Bootloader Recovery>< Disk Image>< Select Running Config>< Content Rollback>< Set IP Address>< Diagnostics>< Debug Reboot>< Reboot> Q=Quit,  Up/Down=Navigate,  ENTER=Select,  ESC=Back< Maintenance Entry Reason                                                     >< Get System Info                                                              >
+
+ Diag System Information
+
+
+Extracted System Information:
+
+    Platform:  200    Model:  PA-200    Serial Number:  001606018511    Revision Version:  1.0    Active Sysroot:  sysroot0    Active Version:  4.1.6    U-boot Version:  4.1.6.0-7    IP address:  192.168.1.1    Netmask:  255.255.255.0    Default GW:  *    Current Pan App Content Version:  255-1052    Date:  Wed Nov 29 16:04:13 PST 2000All information extracted
+
+
+< Back                                                                         >Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason   >< Get System Info                                                              >< Factory Reset   >< Set FIPS Mode   >< Set CCEAL4 Mode               >< FSCK (Disk Check)       >< Log Files                  >< Bootloader Recovery     >< Disk Image                  >< Select Running Config     >< Content Rollback         >< Set IP Address  >< Diagnostics                                 >< Debug Reboot                         >< Reboot>
+
+
+ Q=Quit,  Up/Down=Navigate,  ENTER=Select,  ESC=Back< Get System Info                                                              >< Factory Reset                                                                >< Factory Reset                                                                >< Set FIPS Mode                                                                >< Set FIPS Mode                                                                >< Set CCEAL4 Mode                                                              >< Set CCEAL4 Mode                                                              >< FSCK (Disk Check)                                                            >	FSCK (Disk Check)
+
+Partition:
+
+     (X) panlogs ( ) sysroot0( ) sysroot1
+     ( ) panrepo( ) pancfg
+
+--------------------------------------------------------------------------------
+Options:
+     [X] Force Fixing - 'y' to all questions
+
+
+< Start Disk Check (May take a few minutes)
+
+--------------------------------------------------------------------------------
+If the disk check fails, full formatting of panlogs may be required:
+
+< Format Panlogs>Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason>< Get System Info                        >< Factory Reset           >< Set FIPS Mode>< Set CCEAL4 Mode                                                              >< FSCK (Disk Check)                                                            >< Log Files>< Bootloader Recovery                       >< Disk Image>< Select Running Config>Content Rollback                         
+< Set IP Address>< Diagnostics                                                                  >< Debug Reboot>< Reboot                                                            >< FSCK (Disk Check)                                                            >< Log Files                                                                    >< Log Files                                                                    >< Bootloader Recovery                                                          >< Bootloader Recovery                                                          >< Disk Image                                                                   > Disk Image
+
+Currently active version: 4.1.6
+
+< Reinstall 4.1.6                                                              >
+No revertable version available
+
+--------------------------------------------------------------------------------
+< Advanced Options   
+
+
+
+
+
+
+Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason>< Get System Info                                                              >< Factory Reset>< Set FIPS Mode                >< Set CCEAL4 Mode>< FSCK (Disk Check)                                                            >< Log Files>Bootloader Recovery
+< Disk Image                                                                   >< Select Running Config>< Content Rollback>< Set IP Address>< Diagnostics>< Debug Reboot>< Reboot>< Disk Image                                                                   >< Select Running Config                                                        > Select Running Config
+
+No valid config files found
+
+< Back                                                                         >
+
+
+
+
+
+
+
+
+
+
+
+Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason>< Get System Info                                                              >< Factory Reset>< Set FIPS Mode>< Set CCEAL4 Mode>< FSCK (Disk Check)>< Log Files>< Bootloader Recovery>< Disk Image>< Select Running Config                                                        >< Content Rollback>< Set IP Address>< Diagnostics>< Debug Reboot>< Reboot>< Select Running Config                                                        >< Content Rollback                                                             >	Content Rollback
+
+
+Current Versions:
+    Pan App: 255-1052
+
+No old version exists, cannot revert.
+
+
+
+
+
+
+
+
+
+
+Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason>< Get System Info    >< Factory Reset>< Set FIPS Mode                      >< Set CCEAL4 Mode>< FSCK (Disk Check)>< Log Files>< Bootloader Recovery>< Disk Image>< Select Running Config>< Content Rollback                                                             >< Set IP Address>< Diagnostics>< Debug Reboot>< Reboot>< Content Rollback                                                             >< Set IP Address                                                               >< Set IP Address                                                               >< Diagnostics                                                                  >	Advanced Password
+
+
+
+Enter password for advanced options:
+
+
+
+
+
+
+
+
+
+
+
+
+Welcome to the Maintenance Recovery Tool
+
+
+< Maintenance Entry Reason>< Get System Info                   >< Factory Reset>< Set FIPS Mode>< Set CCEAL4 Mode>< FSCK (Disk Check)>< Log Files>< Bootloader Recovery>< Disk Image>< Select Running Config>< Content Rollback>< Set IP Address>< Diagnostics                                                                  >< Debug Reboot>< Reboot>< Diagnostics                                                                  >< Debug Reboot                                                                 >< Diagnostics                                                                  >< Debug Reboot                                                                 >< Set IP Address                                                               >< Diagnostics                                                                  >< Content Rollback                                                             >< Set IP Address                                                               >< Select Running Config                                                        >< Content Rollback                                                             >< Disk Image                                                                   >< Select Running Config                                                        >< Bootloader Recovery                                                          >< Disk Image                                                                   >

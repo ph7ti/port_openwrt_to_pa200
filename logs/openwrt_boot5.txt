@@ -1,0 +1,354 @@
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  8192 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05002993307110108
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:6 **
+** Bad partition - ide 2:3 **
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0xd4e6d0
+## Loading Linux kernel with entry point: 0xffffffff8198bd08 ...
+Bootloader: Done loading app on coremask: 0x3
+[    0.000000] Linux version 6.6.159 (raph@bob-os) (mips64-openwrt-linux-musl-gcc (OpenWrt GCC 13.3.0 r0-34fa4b1) 13.3.0, GNU ld (GNU Binutils) 2.42) #0 SMP Thu Oct 29 20:36:30 2026
+[    0.000000] Skipping L2 locking due to reduced L2 cache size
+[    0.000000] CVMSEG size: 0 cache lines (0 bytes)
+[    0.000000] printk: bootconsole [early0] enabled
+[    0.000000] CPU0 revision is: 000d900a (Cavium Octeon II)
+[    0.000000] Kernel sections are not in the memory maps
+[    0.000000] Wasting 278528 bytes for tracking 4352 unused pages
+[    0.000000] Initrd not found or empty - disabling initrd
+[    0.000000] Using appended Device Tree.
+[    0.000000] UBNT board DTS pruning...
+[    0.000000] UBNT E200/E220 found, looking for mmc-slot@0
+[    0.000000] mmc-slot@0 not found
+[    0.000000] software IO TLB: SWIOTLB bounce buffer size adjusted to 64MB
+[    0.000000] software IO TLB: area num 1.
+[    0.000000] software IO TLB: mapped [mem 0x0000000001f07000-0x0000000005f07000] (64MB)
+[    0.000000] Primary instruction cache 37kB, virtually tagged, 37 way, 8 sets, linesize 128 bytes.
+[    0.000000] Primary data cache 32kB, 32-way, 8 sets, linesize 128 bytes.
+[    0.000000] Zone ranges:
+[    0.000000]   DMA32    [mem 0x0000000001100000-0x00000000efffffff]
+[    0.000000]   Normal   [mem 0x00000000f0000000-0x000000020fbfffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000001100000-0x0000000001e4dfff]
+[    0.000000]   node   0: [mem 0x0000000001f00000-0x0000000007efffff]
+[    0.000000]   node   0: [mem 0x0000000008200000-0x000000000fdfffff]
+[    0.000000]   node   0: [mem 0x0000000020000000-0x00000000efffffff]
+[    0.000000]   node   0: [mem 0x00000000f0001000-0x00000000ffffffff]
+[    0.000000]   node   0: [mem 0x0000000100001000-0x000000020fbfffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000001100000-0x000000020fbfffff]
+[    0.000000] On node 0, zone DMA32: 4352 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA32: 178 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA32: 768 pages in unavailable ranges
+[    0.000000] On node 0, zone DMA32: 512 pages in unavailable ranges
+[    0.000000] On node 0, zone Normal: 1 pages in unavailable ranges
+[    0.000000] On node 0, zone Normal: 1 pages in unavailable ranges
+[    0.000000] On node 0, zone Normal: 1024 pages in unavailable ranges
+[    0.000000] percpu: Embedded 17 pages/cpu s28976 r8192 d32464 u69632
+[    0.000000] Kernel command line: console=ttyS0,9600n8 root=/dev/sda2 rootfstype=ext4,ext3,ext2 rootwait
+[    0.000000] Dentry cache hash table entries: 1048576 (order: 11, 8388608 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 2057654
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] Memory: 8137824K/8361264K available (8788K kernel code, 910K rwdata, 2260K rodata, 1340K init, 313K bss, 223440K reserved, 0K cma-reserved)
+[    0.000000] SLUB: HWalign=128, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=16 to nr_cpu_ids=1.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=1
+[    0.000000] NR_IRQS: 127
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[   35.235073] clocksource: OCTEON_CVMCOUNT: mask: 0xffffffffffffffff max_cycles: 0xb881274fa3, max_idle_ns: 440795210636 ns
+[   35.366388] Calibrating delay loop (skipped) preset value.. 1600.00 BogoMIPS (lpj=8000000)
+[   35.465282] pid_max: default: 32768 minimum: 301
+[   35.523729] Mount-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[   35.612422] Mountpoint-cache hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[   35.713311] RCU Tasks Trace: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[   35.821990] rcu: Hierarchical SRCU implementation.
+[   35.879059] rcu: 	Max phase no-delay instances is 1000.
+[   35.941921] smp: Bringing up secondary CPUs ...
+[   35.995726] smp: Brought up 1 node, 1 CPU
+[   36.046871] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[   36.162676] futex hash table entries: 256 (order: 3, 32768 bytes, linear)
+[   36.247853] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[   36.321157] PCIe: Initializing port 0
+[   38.364043] PCIe: Link timeout on port 0, probably the slot is empty
+[   38.438112] PCIe: Initializing port 1
+[   38.498652] PCIe: Port 1 link active, 1 lanes, speed gen1
+[   38.686699] SCSI subsystem initialized
+[   38.729985] usbcore: registered new interface driver usbfs
+[   38.795208] usbcore: registered new interface driver hub
+[   38.858729] usbcore: registered new device driver usb
+[   38.919137] EDAC MC: Ver: 3.0.0
+[   38.958312] PCI host bridge to bus 0000:00
+[   39.005564] pci_bus 0000:00: root bus resource [mem 0x1000000000000]
+[   39.081586] pci_bus 0000:00: root bus resource [io  0x0000]
+[   39.148246] pci_bus 0000:00: No busn resource found for root bus, will use [bus 00-ff]
+[   39.243468] pci_bus 0000:00: busn_res: [bus 00-ff] end is updated to 00
+[   39.322284] PCI host bridge to bus 0000:01
+[   39.371157] pci_bus 0000:01: root bus resource [mem 0x11c00f0000000-0x11c0fffffffff] (bus address [0xf0000000-0xfffffffff])
+[   39.504477] pci_bus 0000:01: root bus resource [io  0x100000000-0x1ffffffff] (bus address [0x0000-0xffffffff])
+[   39.624257] pci_bus 0000:01: No busn resource found for root bus, will use [bus 01-ff]
+[   39.719101] pci 0000:01:00.0: [1095:3132] type 00 class 0x018000
+[   39.790954] pci 0000:01:00.0: BAR 0 [mem 0x00000000-0x0000007f 64bit]
+[   39.868015] pci 0000:01:00.0: BAR 2 [mem 0x00000000-0x00003fff 64bit]
+[   39.945083] pci 0000:01:00.0: BAR 4 [io  0x100000000-0x10000007f]
+[   40.018007] pci 0000:01:00.0: ROM [mem 0x00000000-0x0007ffff pref]
+[   40.092056] pci 0000:01:00.0: supports D1 D2
+[   40.143665] pci_bus 0000:01: busn_res: [bus 01-ff] end is updated to 01
+[   40.222169] pci 0000:01:00.0: ROM [mem 0x11c00f0000000-0x11c00f007ffff pref]: assigned
+[   40.316929] pci 0000:01:00.0: BAR 2 [mem 0x11c0100000000-0x11c0100003fff 64bit]: assigned
+[   40.414853] pci 0000:01:00.0: BAR 0 [mem 0x11c0100004000-0x11c010000407f 64bit]: assigned
+[   40.512763] pci 0000:01:00.0: BAR 4 [io  0x100000000-0x10000007f]: assigned
+[   40.596405] clocksource: Switched to clocksource OCTEON_CVMCOUNT
+[   40.672069] NET: Registered PF_INET protocol family
+[   40.728804] IP idents hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[   40.829244] tcp_listen_portaddr_hash hash table entries: 4096 (order: 4, 65536 bytes, linear)
+[   40.929458] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[   41.022083] TCP established hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[   41.117609] TCP bind hash table entries: 65536 (order: 9, 2097152 bytes, linear)
+[   41.207391] TCP: Hash tables configured (established 65536 bind 65536)
+[   41.283892] MPTCP token hash table entries: 8192 (order: 6, 196608 bytes, linear)
+[   41.373316] UDP hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[   41.454546] UDP-Lite hash table entries: 4096 (order: 5, 131072 bytes, linear)
+[   41.541366] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[   41.608548] PCI: CLS 0 bytes, default 128
+[   41.663766] workingset: timestamp_bits=46 max_order=21 bucket_order=0
+[   41.749671] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[   41.818549] jffs2: version 2.2 (NAND) (SUMMARY) (LZMA) (RTIME) (CMODE_PRIORITY) (c) 2001-2006 Red Hat, Inc.
+[   41.941676] gpio gpiochip0: Static allocation of GPIO base is deprecated, use dynamic allocation.
+[   42.046162] octeon_gpio 1070000000800.gpio-controller: OCTEON GPIO driver probed.
+[   42.135802] Serial: 8250/16550 driver, 2 ports, IRQ sharing disabled
+[   42.212455] printk: console [ttyS0] disabled
+[   42.262887] 1180000000800.serial: ttyS0 at MMIO 0x1180000000800 (irq = 34, base_baud = 50000000) is a OCTEON
+[   42.380364] printk: console [ttyS0] enabled
+[   42.380364] printk: console [ttyS0] enabled
+[   42.480411] printk: bootconsole [early0] disabled
+[   42.480411] printk: bootconsole [early0] disabled
+[   42.599159] 1180000000c00.serial: ttyS1 at MMIO 0x1180000000c00 (irq = 35, base_baud = 50000000) is a OCTEON
+[   42.720294] octeon_rng octeon_rng: Octeon Random Number Generator
+[   42.793525] random: crng init done
+[   42.841870] loop: module loaded
+[   42.879815] sata_sil24 0000:01:00.0: enabling device (0000 -> 0003)
+[   42.958068] scsi host0: sata_sil24
+[   43.000102] scsi host1: sata_sil24
+[   43.041275] ata1: SATA max UDMA/100 host m128@0x11c0100004000 port 0x11c0100000000 irq 109
+[   43.140396] ata2: SATA max UDMA/100 host m128@0x11c0100004000 port 0x11c0100002000 irq 109
+[   43.239666] Driver 'pata_octeon_cf' needs updating - please use bus_type methods
+[   43.358744] mdio_octeon 1180000001800.mdio: Probed
+[   43.418610] mdio_octeon 1180000001900.mdio: Probed
+[   43.477398] usbcore: registered new interface driver usb-storage
+[   43.549553] i2c_dev: i2c /dev entries driver
+[   43.601856] ehci-platform 16f0000000000.ehci: EHCI Host Controller
+[   43.675986] ehci-platform 16f0000000000.ehci: new USB bus registered, assigned bus number 1
+[   43.776234] ehci-platform 16f0000000000.ehci: irq 56, io mem 0x16f0000000000
+[   43.860885] ohci-platform 16f0000000400.ohci: Generic Platform OHCI controller
+[   43.947524] ohci-platform 16f0000000400.ohci: new USB bus registered, assigned bus number 2
+[   44.047734] ohci-platform 16f0000000400.ohci: irq 56, io mem 0x16f0000000400
+[   44.135964] ehci-platform 16f0000000000.ehci: USB 2.0 started, EHCI 1.00
+[   44.217558] hub 1-0:1.0: USB hub found
+[   44.267023] hub 1-0:1.0: 2 ports detected
+[   44.316940] hub 2-0:1.0: USB hub found
+[   44.362198] hub 2-0:1.0: 2 ports detected
+[   44.413604] rtc-x1205 0-006f: registered as rtc0
+[   44.470095] rtc-x1205 0-006f: hctosys: unable to read the hardware clock
+[   44.550947] rtc-x1205 0-006f: power failure detected, please set the clock
+[   44.635758] i2c-octeon 1180000001000.i2c: probed
+[   44.691461] i2c-octeon 1180000001200.i2c: probed
+[   44.746939] octeon_wdt: Initial granularity 5 Sec
+[   44.805209] EDAC DEVICE0: Giving out device to module octeon-cpu controller cache: DEV octeon_pc_edac (INTERRUPT)
+[   44.928431] EDAC DEVICE1: Giving out device to module octeon-l2c controller octeon_l2c_err: DEV octeon_l2c_edac (POLLED)
+[   45.058923] EDAC MC0: Giving out device to module octeon-lmc controller co_lmc_err: DEV octeon_lmc_edac.0 (POLLED)
+[   45.185472] Interface 0 has 4 ports (SGMII)
+[   45.238224] NET: Registered PF_INET6 protocol family
+[   45.303947] Segment Routing with IPv6
+[   45.347920] In-situ OAM (IOAM) with IPv6
+[   45.395036] NET: Registered PF_PACKET protocol family
+[   45.455824] 8021q: 802.1Q VLAN Support v1.8
+[   45.554025] OF: fdt: not creating '/sys/firmware/fdt': CRC check failed
+[   46.236510] ata1: SATA link up 3.0 Gbps (SStatus 123 SControl 0)
+[   46.308872] ata1.00: ATA-9: Virtium - StorFly VSFA25RC016G-201, L0629A, max UDMA/133
+[   46.401708] ata1.00: 31122240 sectors, multi 1: LBA48 NCQ (depth 31/32)
+[   46.481397] ata1.00: configured for UDMA/100
+[   46.532872] scsi 0:0:0:0: Direct-Access     ATA      Virtium - StorFl 9A   PQ: 0 ANSI: 5
+[   46.630979] sd 0:0:0:0: [sda] 31122240 512-byte logical blocks: (15.9 GB/14.8 GiB)
+[   46.721776] sd 0:0:0:0: [sda] Write Protect is off
+[   46.779269] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, doesn't support DPO or FUA
+[   46.887794] sd 0:0:0:0: [sda] Preferred minimum I/O size 512 bytes
+[   46.963959]  sda: sda1 sda2
+[   46.997758] sd 0:0:0:0: [sda] Attached SCSI disk
+[   48.996418] ata2: SATA link down (SStatus 0 SControl 0)
+[   49.062634] EXT4-fs (sda2): mounted filesystem 684a07b5-1f98-41da-9bda-94eb0d01175a ro with ordered data mode. Quota mode: disabled.
+[   49.205541] VFS: Mounted root (ext4 filesystem) readonly on device 8:2.
+[   49.285367] Freeing unused kernel image (initmem) memory: 1340K
+[   49.356362] This architecture does not have kernel memory protection.
+[   49.433586] Run /sbin/init as init process
+[   49.519956] init: Console is alive
+[   49.560925] init: - watchdog -
+[   49.629040] kmodloader: loading kernel modules from /etc/modules-boot.d/*
+[   49.717619] kmodloader: done loading kernel modules from /etc/modules-boot.d/*
+[   49.814543] init: - preinit -
+Press the [f] key and hit [enter] to enter failsafe mode
+Press the [1], [2], [3] or [4] key and hit [enter] to select the debug level
+[   54.271025] mount_root: mounting /dev/root with options 
+[   54.360365] EXT4-fs (sda2): re-mounted 684a07b5-1f98-41da-9bda-94eb0d01175a r/w.
+[   54.465686] urandom-seed: Seed file not found (/etc/urandom.seed)
+[   54.564284] procd: - early -
+[   54.599017] procd: - watchdog -
+[   55.192819] procd: - watchdog -
+[   55.232114] procd: - ubus -
+[   55.319697] procd: - init -
+Please press Enter to activate this console.
+[   55.873312] kmodloader: loading kernel modules from /etc/modules.d/*
+[   56.044392] mdio_netlink: loading out-of-tree module taints kernel.
+[   56.260145] PPP generic driver version 2.4.2
+[   56.366999] NET: Registered PF_PPPOX protocol family
+[   56.490605] kmodloader: done loading kernel modules from /etc/modules.d/*
+[   56.860364] urngd: v1.0.2 started.
+[   64.559482] br-lan: port 1(mgmt0) entered blocking state
+[   64.623230] br-lan: port 1(mgmt0) entered disabled state
+[   64.686945] octeon_mgmt 1070000100000.ethernet mgmt0: entered allmulticast mode
+[   64.774806] octeon_mgmt 1070000100000.ethernet mgmt0: entered promiscuous mode
+[   65.188352] br-lan: port 2(lan1) entered blocking state
+[   65.251051] br-lan: port 2(lan1) entered disabled state
+[   65.313721] octeon_ethernet 11800a0000000.pip lan1: entered allmulticast mode
+[   65.399511] octeon_ethernet 11800a0000000.pip lan1: entered promiscuous mode
+[   65.484175] br-lan: port 2(lan1) entered blocking state
+[   65.546809] br-lan: port 2(lan1) entered forwarding state
+[   65.917945] br-lan: port 2(lan1) entered disabled state
+[   66.001025] br-lan: port 3(lan2) entered blocking state
+[   66.063735] br-lan: port 3(lan2) entered disabled state
+[   66.126432] octeon_ethernet 11800a0000000.pip lan2: entered allmulticast mode
+[   66.411528] octeon_ethernet 11800a0000000.pip lan2: entered promiscuous mode
+[   66.848298] br-lan: port 4(lan3) entered blocking state
+[   66.911066] br-lan: port 4(lan3) entered disabled state
+[   66.973742] octeon_ethernet 11800a0000000.pip lan3: entered allmulticast mode
+[   67.132110] octeon_ethernet 11800a0000000.pip lan3: entered promiscuous mode
+[   67.216840] br-lan: port 4(lan3) entered blocking state
+[   67.279488] br-lan: port 4(lan3) entered forwarding state
+[   67.357392] br-lan: port 4(lan3) entered disabled state
+
+
+
+BusyBox v1.36.1 (2026-10-29 20:36:30 UTC) built-in shell (ash)
+
+  _______                     ________        __
+ |       |.-----.-----.-----.|  |  |  |.----.|  |_
+ |   -   ||  _  |  -__|     ||  |  |  ||   _||   _|
+ |_______||   __|_____|__|__||________||__|  |____|
+          |__| W I R E L E S S   F R E E D O M
+ -----------------------------------------------------
+ OpenWrt 24.10-SNAPSHOT, r0-34fa4b1
+ -----------------------------------------------------
+=== WARNING! =====================================
+There is no root password defined on this device!
+Use the "passwd" command to set up a new password
+in order to prevent unauthorized SSH logins.
+--------------------------------------------------
+root@OpenWrt:~# nproc
+-ash: nproc: not found
+root@OpenWrt:~# free -m
+              total        used        free      shared  buff/cache   available
+Mem:        8139164       36560     8087680         192       14924     8044504
+Swap:             0           0           0
+root@OpenWrt:~# df -h
+Filesystem                Size      Used Available Use% Mounted on
+/dev/root                14.4G     23.4M     13.6G   0% /
+tmpfs                     3.9G    192.0K      3.9G   0% /tmp
+tmpfs                   512.0K         0    512.0K   0% /dev
+root@OpenWrt:~# dmesg | grep -iE 'phy|marvell|broadcom|x1205|rtc|sata|smp|mgmt|l
+an'
+[    0.000000] Linux version 6.6.159 (raph@bob-os) (mips64-openwrt-linux-musl-gcc (OpenWrt GCC 13.3.0 r0-34fa4b1) 13.3.0, GNU ld (GNU Binutils) 2.42) #0 SMP Thu Oct 29 20:36:30 2026
+[   35.941921] smp: Bringing up secondary CPUs ...
+[   35.995726] smp: Brought up 1 node, 1 CPU
+[   38.498652] PCIe: Port 1 link active, 1 lanes, speed gen1
+[   42.879790] sata_sil24 0000:01:00.0: version 1.1
+[   42.879815] sata_sil24 0000:01:00.0: enabling device (0000 -> 0003)
+[   42.958068] scsi host0: sata_sil24
+[   43.000102] scsi host1: sata_sil24
+[   43.041275] ata1: SATA max UDMA/100 host m128@0x11c0100004000 port 0x11c0100000000 irq 109
+[   43.140396] ata2: SATA max UDMA/100 host m128@0x11c0100004000 port 0x11c0100002000 irq 109
+[   44.413604] rtc-x1205 0-006f: registered as rtc0
+[   44.470095] rtc-x1205 0-006f: hctosys: unable to read the hardware clock
+[   44.550947] rtc-x1205 0-006f: power failure detected, please set the clock
+[   45.455824] 8021q: 802.1Q VLAN Support v1.8
+[   46.236510] ata1: SATA link up 3.0 Gbps (SStatus 123 SControl 0)
+[   48.996418] ata2: SATA link down (SStatus 0 SControl 0)
+clock -r[   64.559482] br-lan: port 1(mgmt0) entered blocking state
+[   64.623230] br-lan: port 1(mgmt0) entered disabled state
+[   64.686945] octeon_mgmt 1070000100000.ethernet mgmt0: entered allmulticast mode
+[   64.774806] octeon_mgmt 1070000100000.ethernet mgmt0: entered promiscuous mode
+[   65.188352] br-lan: port 2(lan1) entered blocking state
+[   65.251051] br-lan: port 2(lan1) entered disabled state
+[   65.313721] octeon_ethernet 11800a0000000.pip lan1: entered allmulticast mode
+[   65.399511] octeon_ethernet 11800a0000000.pip lan1: entered promiscuous mode
+[   65.484175] br-lan: port 2(lan1) entered blocking state
+[   65.546809] br-lan: port 2(lan1) entered forwarding state
+[   65.917945] br-lan: port 2(lan1) entered disabled state
+[   66.001025] br-lan: port 3(lan2) entered blocking state
+[   66.063735] br-lan: port 3(lan2) entered disabled state
+[   66.126432] octeon_ethernet 11800a0000000.pip lan2: entered allmulticast mode
+[   66.411528] octeon_ethernet 11800a0000000.pip lan2: entered promiscuous mode
+[   66.848298] br-lan: port 4(lan3) entered blocking state
+[   66.911066] br-lan: port 4(lan3) entered disabled state
+[   66.973742] octeon_ethernet 11800a0000000.pip lan3: entered allmulticast mode
+[   67.132110] octeon_ethernet 11800a0000000.pip lan3: entered promiscuous mode
+[   67.216840] br-lan: port 4(lan3) entered blocking state
+[   67.279488] br-lan: port 4(lan3) entered forwarding state
+[   67.357392] br-lan: port 4(lan3) entered disabled state
+root@OpenWrt:~# ip a
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host 
+       valid_lft forever preferred_lft forever
+2: mgmt0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel master br-lan state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:00 brd ff:ff:ff:ff:ff:ff
+3: lan0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:01 brd ff:ff:ff:ff:ff:ff
+4: lan1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel master br-lan state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:02 brd ff:ff:ff:ff:ff:ff
+5: lan2: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel master br-lan state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:03 brd ff:ff:ff:ff:ff:ff
+6: lan3: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel master br-lan state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:04 brd ff:ff:ff:ff:ff:ff
+7: br-lan: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN qlen 1000
+    link/ether b4:0c:25:38:e5:00 brd ff:ff:ff:ff:ff:ff
+    inet 192.168.1.1/24 brd 192.168.1.255 scope global br-lan
+       valid_lft forever preferred_lft forever
+    inet6 fd2e:6425:fd8e::1/60 scope global noprefixroute 
+       valid_lft forever preferred_lft forever
+    inet6 fe80::b60c:25ff:fe38:e500/64 scope link 
+       valid_lft forever preferred_lft forever
+root@OpenWrt:~# hwclock -r
+Thu Oct 29 20:42:07 2026  0.000000 seconds
+root@OpenWrt:~# 

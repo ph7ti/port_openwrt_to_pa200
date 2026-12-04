@@ -1,0 +1,79 @@
+    Welcome to the PanOS Bootloader.
+
+U-Boot 4.1.6.0-7 (Build time: Apr 18 2012 - 22:01:02)
+Skipping PCIe port 0 BIST, reset not done. (port not configured)
+Skipping PCIe port 1 BIST, reset not done. (port not configured)
+BIST check passed.
+Warning: Clock descriptor tuple not found in eeprom, using defaults
+MERLIN board revision major:1, minor:0, serial #: 001606018511
+OCTEON CN6320-AAP pass 2.2, Core clock: 800 MHz, IO clock: 800 MHz, DDR clock: 666 MHz (1332 Mhz data rate)
+DRAM:  4096 MB
+Clearing DRAM...... done
+Using default environment
+
+Flash:  8 MB
+Starting PCIE
+PCIe: Port 1 link active, 1 lanes, speed gen1
+Net:   octmgmt0, octeth0, octeth1, octeth2, octeth3
+ Bus 0 (CF Card): not available  
+ Bus 1 (SATA)   : OK
+
+ata0: SATA max UDMA/133: lba 48 mode
+         Model: Virtium - StorFly VSFA25RC016G-201 Firm: L0629A Ser#: P1T05003021608030061
+            Type: Hard Disk
+            Supports 48-bit addressing
+            Capacity: 15196.4 MB = 14.8 GB (31122240 x 512)
+
+
+
+	Autoboot to default partition in 5 seconds.
+	Enter 'maint' to boot to maint partition.
+
+Allocating memory for ELF segment: addr: 0xffffffff81100000 (adjusted to: 0x1100000), size 0x974d80
+## Loading Linux kernel with entry point: 0xffffffff81105cd0 ...
+Bootloader: Done loading app on coremask: 0x3
+Linux version 2.6.32.13-oct2-mp-4.1.5.0.5 (build@cobalt.paloaltonetworks.local) (gcc version 4.3.3 (Cavium Networks Version: 2_0_0 build 99) ) #4 SMP Fri Mar 9 16:35:06 PST 2012
+CVMSEG size: 2 cache lines (256 bytes)
+Cavium Networks SDK-2.0
+bootconsole [early0] enabled
+CPU revision is: 000d900a (Cavium Octeon II)
+Checking for the multiply/shift bug... no.
+Checking for the daddiu bug... no.
+Determined physical RAM map:
+ memory: 0000000000041000 @ 00000000019cf000 (usable after init)
+ memory: 0000000006400000 @ 0000000001b00000 (usable)
+ memory: 0000000007c00000 @ 0000000008200000 (usable)
+ memory: 0000000092000000 @ 0000000020000000 (usable)
+Setting affinity to 0x1
+INIT: version 2.86 booting
+
+		Welcome to PanOS
+Starting udev: [  OK  ]
+Setting clock  (utc): Wed Nov 29 16:11:42 PST 2000 [  OK  ]
+Setting hostname PA-200:  [  OK  ]
+Checking filesystems:
+   Running filesystem check on sysroot0: [  OK  ]
+   Running filesystem check on pancfg: [  OK  ]
+   Running filesystem check on panrepo: [  OK  ]
+[  OK  ]
+Remounting root filesystem in read-write mode:  [  OK  ]
+Enabling /etc/fstab swaps:  [  OK  ]
+INIT: Entering runlevel: 3
+Entering non-interactive startup
+Starting Networking: [  OK  ]
+Starting system logger: [  OK  ]
+Starting kernel logger: [  OK  ]
+Starting portmap: [  OK  ]
+Starting NFS statd: [  OK  ]
+Starting sshd: [  OK  ]
+Starting ha-sshd: [  OK  ]
+Starting xinetd: [  OK  ]
+Starting ntpd: [  OK  ]
+Starting NFS services:  [  OK  ]
+Starting NFS daemon: [  OK  ]
+Starting NFS mountd: [  OK  ]
+Starting PAN Software: merlin_port_link: module license 'Proprietary' taints kernel.
+Disabling lock debugging due to kernel taint
+[  OK  ]
+
+PA-200 login: 
