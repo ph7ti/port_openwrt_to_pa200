@@ -38,6 +38,8 @@ Refer to high-resolution photos in [pictures/](../pictures/):
 | **Boot NOR Flash** | 8 MiB CFI parallel NOR (`U34`, TSOP-56, `QC OK` sticker) | Bootbus CS0 `0x1f400000` (1×16 in 8-bit bank) | Intentionally disabled in DTS for safety | [Flash & JTAG](../pictures/20261203_161019.jpg) |
 | **Clock Generator** | `ICS 413512B1100L` | Clock tree | Hardware configured | [Board Center](../pictures/20261203_160736.jpg) |
 | **USB 2.0 Host** | Native CN6320 `uctl` (front USB-A port) | `0x16f0000000000` (EHCI) / `0x400` (OHCI), IRQ `56` | `ehci-platform` / `ohci-platform` | [Front Panel](../pictures/20261203_161001.jpg) |
+| **Mini-PCIe Slot** | 52-pin Mini-PCIe (`358 RB` / `J5-1` half-height clip) | PCIe Port 0 (`01:00.0`, Gen1 x1, MSI) | `iwlwifi`, `ath9k`, `ath10k`, `mt76x2` | [Mini-PCIe & SATA](../pictures/20261203_160858.jpg) |
+| **Dual Fan Power Stages** | 2× ON Semi `MJD45H11` (`Q10` primary, `Q23` aux) + `2N7002` | `W83792G` `FAN2` (PWM) & `FAN1` (DC) | `w83792d` + `pa200-fancontrol` | [2nd Fan Header](../pictures/20261204_152233.png) |
 | **Debug Headers** | `J1` (14-pin EJTAG), `JP3` (PLD JTAG), `CASE OPEN`, `PWRBT`, `RESET` | — | — | [JTAG & Edge](../pictures/20261203_160747.jpg) |
 
 ---
@@ -60,6 +62,11 @@ Next to the SATA connector ([20261203_160858.jpg](../pictures/20261203_160858.jp
 - **Bus routing (verified live!):** Connected directly to **CN6320 PCIe Port 0** (`bus 0000:01`, x1, Gen1 2.5 GT/s, 64-bit BAR, MSI supported) — **not** SATA/mSATA.
 - **Verified hardware:** Installing an **Intel Centrino Advanced-N 6205** (`8086:0085`, half-height Mini-PCIe) brings up `PCIe: Port 0 link active, 1 lanes, speed gen1` in both U-Boot and Linux 6.6!
 - **Expansion possibilities:** Supports Mini-PCIe Wi-Fi cards (**Intel `iwlwifi`**, **Atheros `ath9k`/`ath10k`**, **MediaTek `mt76x2`** — note Intel Centrino restricts 5 GHz AP mode in firmware, while Atheros/MediaTek cards support full dual-band 2.4 + 5 GHz AP mode), extra PCIe NICs, or other PCIe x1 Mini-PCIe peripherals. *(mSATA SSDs are not compatible because the slot carries PCIe lanes, not SATA.)*
+
+### 5. Functional 2nd Fan Header (`FAN1` / `Q23` — Software-Unlocked via DC Mode!)
+Right next to DDR3 DIMM slot `J10` ([20261204_152233.png](../pictures/20261204_152233.png)), the PA-200 PCB has a **fully populated 2nd 3-pin fan header** with its own ON Semi `MJD45H11` (`5H11G`) PNP pass transistor (`Q23`), `2N7002` driver (`Q22`), flyback diode (`D19`), capacitor (`EC19`), and tachometer pull-up (`R455`):
+- **Why it stays off at stock boot:** It is wired to `W83792G` **`FAN1` / `PWM1` (reg `0x81`)**, and unlike the stock primary fan (`FAN2`, which runs in PWM mode `pwm2_mode = 1`), **`FAN1` ONLY spins in DC mode (`pwm1_mode = 0`, bit 7 = 0 in reg `0x81`)**! Because U-Boot initializes `0x81 = 0x8f` (PWM mode), plugging a fan into it appears "dead" until `pwm1_mode` is switched to `0`!
+- **Measured live behavior:** `pwm1_mode = 0` with `pwm1 >= 112` (`0x07..0x0f`) drives an identical 40 mm fan at **~4,115–4,326 RPM** with full tachometer reporting on `fan1_input` (`fan1_div = 8`), dropping DDR3 DIMM temperatures by ~4 °C; `pwm1 <= 96` (`0x00..0x06`) turns it silently OFF (`0 RPM`). Supported natively by `pa200-fancontrol` (`fan1_mode`: `auto`, `always`, or `off`).
 
 ---
 

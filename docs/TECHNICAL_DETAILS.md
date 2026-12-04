@@ -157,7 +157,8 @@ The PA-200 uses **ECC DDR3 memory**, monitored by Cavium's `octeon_lmc_edac` dri
 - **`base-files/etc/board.d/01_network`:** Configures `mgmt0 lan1 lan2 lan3` as `br-lan` (`192.168.1.1/24` with DHCP + LuCI) and `lan0` as `wan` (DHCP).
 - **`base-files/etc/board.d/01_leds`:** Switches `pa200:green:status` ON and `pa200:amber:status` OFF once OpenWrt finishes booting.
 - **`base-files/etc/config/pa200_fan` + `etc/init.d/pa200-fancontrol` + `usr/sbin/pa200-fancontrol`:** Automatic thermal fan speed & `FAN`/`TEMP`/`ALARM` LED controller, enabled automatically via `etc/uci-defaults/99-pa200-init` (which also pins `opkg flag hold base-files` so `opkg upgrade` cannot overwrite PA-200 board files).
-- **`base-files/lib/upgrade/platform.sh`:** Adds `paloalto,pa-200` support so `sysupgrade` writes the new kernel to `/dev/sda1` (`/boot/vmlinux.oct2-mp`, `ext3`) and rootfs to `/dev/sda2`.
+- **`base-files/lib/upgrade/platform.sh`:** Adds `paloalto,pa-200` support so `sysupgrade` mounts `/dev/sda1` (`ext3`) at `/boot`, writes the new kernel to `/boot/boot/vmlinux.oct2-mp` (i.e. `/boot/vmlinux.oct2-mp` inside partition 1 for U-Boot `ide 2:1`), and flashes rootfs to `/dev/sda2`.
+- **`openwrt-pa200/pa200.config`:** Full v2.0 package seed including LuCI, WireGuard (+ LuCI), OpenVPN (+ LuCI), Tailscale kernel deps (`kmod-tun`, `ca-bundle`), SQM/CAKE (+ LuCI), LXC cgroups/namespaces/`veth`/`macvlan`/`br-netfilter`, IPsec/GRE/VXLAN/LACP/`conntrack-netlink`/`nft-tproxy`/`nft-bridge`, USB storage (`ext4`/`FAT32`/`exFAT`/`NTFS3`), USB 4G/5G/Gigabit/Serial, and Mini-PCIe Wi-Fi (`wpad-basic-mbedtls`, `iw`, `iwlwifi` + `iwl6000g2a`, `ath9k`, `ath10k` + `qca988x`, `mt76x2`).
 - **`image/Makefile`:** Adds `Device/paloalto_pa200` with `KERNEL := kernel-bin | strip-kernel | patch-cmdline | append-dtb-elf` and preinstalls `blkid`, `ethtool`, `i2c-tools`, `kmod-of-mdio`, `mdio-tools`, `pciutils`, and `sfdisk`.
 
 ---

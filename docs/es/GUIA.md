@@ -164,15 +164,21 @@ Asignación predeterminada de puertos en OpenWrt (mirando el panel frontal):
 
 ---
 
-## LEDs del Panel Frontal y Control Variable del Ventilador
+## LEDs Frontales, Control Doble de Ventiladores y Expansiones (v2.0)
 
 - **LEDs Automáticos:** `STATUS` se ilumina en **ámbar/naranja** durante el arranque y cambia a **verde fijo** cuando OpenWrt está listo; `FAN` y `TEMP` permanecen **verdes** en operación normal (cambiando a rojo/ámbar y activando `ALARM` rojo ante fallo del ventilador o sobrecalentamiento). Los 11 LEDs (`/sys/class/leds/pa200:*`) también son configurables en LuCI en **System → LED Configuration**.
-- **Control Automático del Ventilador (`pa200-fancontrol`):** Supervisa las temperaturas de la CPU y los módulos DDR3 y regula suavemente el ventilador entre **~2.720 RPM** (silencioso en reposo) y **4.115 RPM** (carga máxima), con *fail-safe* automático al 100%. Para ajustar el perfil (`auto` / `quiet` / `full`):
+- **Control Automático de Dos Ventiladores (`pa200-fancontrol`):**
+  - **Ventilador Principal (`FAN2`):** Supervisa las temperaturas de la CPU y los módulos DDR3 y regula suavemente entre **~2.720 RPM** (silencioso en reposo) y **4.115 RPM** (carga máxima), con histéresis de 2 °C y *fail-safe* al 100%.
+  - **2º Conector de Ventilador (`FAN1`, junto al slot DDR3 `J10`):** Desbloqueado automáticamente mediante modo DC (`pwm1_mode = 0`, ~4.100–4.300 RPM). Modos disponibles: `auto` (se enciende con ≥ 55 °C), `always` (siempre activo) u `off`:
   ```sh
-  uci set pa200_fan.main.mode='auto'   # auto | quiet | full
+  uci set pa200_fan.main.mode='auto'        # FAN2 principal: auto | quiet | full
+  uci set pa200_fan.main.fan1_mode='auto'   # FAN1 auxiliar: auto | always | off
+  uci set pa200_fan.main.fan1_on_temp='55'  # Umbral (°C) de FAN1 en modo auto
   uci commit pa200_fan
   /etc/init.d/pa200-fancontrol restart
   ```
+- **Wi-Fi Interno vía Mini-PCIe (`358 RB` / `J5-1`, PCIe Port 0):** ¡La ranura Mini-PCIe interna (half-height) está activa en el Puerto PCIe 0! La imagen v2.0 incluye controladores y firmware para **Intel (`iwlwifi` + `iwl6000g2a` para Centrino 6205)**, **Atheros/Qualcomm (`ath9k`, `ath10k` + `qca988x`)** y **MediaTek (`mt76x2`)**, junto con `wpad-basic-mbedtls` e `iw`. Conecta antenas externas **U.FL (MHF1) → RP-SMA** antes de habilitar el radio en LuCI (**Network → Wireless**). *(Nota: Intel 6205 soporta AP en 2.4 GHz y Cliente en 2.4/5 GHz; para AP Dual-Band 5 GHz completo usa tarjetas Atheros/MediaTek. Los SSD mSATA no son compatibles porque la ranura utiliza líneas PCIe.)*
+- **Funciones Preinstaladas en v2.0:** WireGuard (+ LuCI), OpenVPN (+ LuCI), listo para Tailscale (`opkg update && opkg install tailscale`), SQM/CAKE (+ LuCI), listo para contenedores LXC (`opkg update && opkg install lxc`), IPsec/GRE/VXLAN/LACP/`conntrack-netlink`/`nft-tproxy`/`nft-bridge`, almacenamiento USB (`ext4`/`FAT32`/`exFAT`/`NTFS3`), tethering 4G/5G y adaptadores USB-Gigabit/USB-Serial.
 
 ---
 

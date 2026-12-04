@@ -2,6 +2,7 @@
 
 > **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
 
+[![Project Version](https://img.shields.io/badge/Project-v2.0-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v2.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
 [![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)
@@ -13,8 +14,10 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
 ## Highlights
 
 - **Zero U-Boot Flash Modification:** Exploits the stock PanOS U-Boot fallback (`ide 2:1 /boot/vmlinux.oct2-mp`) for automatic 5-second power-on boot. Reinstalling the original Virtium SSD restores stock PAN-OS immediately.
-- **Dual-Core SMP & Full RAM Support:** Both **Cavium OCTEON II CN6320 cores (2× 800 MHz)** are online (`0-1`), using the full SATA SSD (~14.4 GiB `ext4` rootfs on stock 16 GB SSD, or larger SATA SSDs) and automatically unlocking **all installed DDR3 RAM** (tested with both **4 GB** stock and **8 GB** upgraded with a second DIMM!).
-- **Automatic Variable Fan Speed & Thermal Sensors:** Winbond `W83792G` (`0-002c`) + dual DDR3 DIMM `jc42` (`0-0018`, `0-0019`) sensors with a low-frequency PWM quirk (`0x82 = 0xff`, ~23 Hz) and `pa200-fancontrol` UCI daemon — quiet **~2,720 RPM** at idle ramping smoothly up to **4,115 RPM** under load, with 2 °C hysteresis and 100% fail-safe.
+- **Dual-Core SMP & Full ECC RAM Support:** Both **Cavium OCTEON II CN6320 cores (2× 800 MHz)** are online (`0-1`), using the full SATA SSD (~14.4 GiB `ext4` rootfs on stock 16 GB SSD, or larger SATA SSDs) and automatically unlocking **all installed ECC DDR3 RAM** (tested with both **4 GB** stock and **8 GB** upgraded with a second DIMM, plus upstream EDAC `grain=8` warning fix!).
+- **Dual-Fan Variable Thermal Control & Sensors:** Winbond `W83792G` (`0-002c`) + dual DDR3 DIMM `jc42` (`0-0018`, `0-0019`) sensors with `pa200-fancontrol` UCI daemon:
+  - **Primary Fan (`FAN2` / `Q10`):** low-frequency PWM quirk (`0x82 = 0xff`, ~23 Hz) — quiet **~2,720 RPM** at idle ramping smoothly to **4,115 RPM** under load (2 °C hysteresis + 100% fail-safe).
+  - **Auxiliary 2nd Fan Header (`FAN1` / `Q23`, next to DDR3 `J10`):** unlocked via DC mode (`pwm1_mode = 0`, ~4,100–4,300 RPM) — supports `auto` (thermal boost ≥ 55 °C), `always`, or `off` via UCI!
 - **Full Front-Panel CPLD LED Support (11 Native Linux LEDs):** Reverse-engineered Lattice `LCMXO640C` CPLD on Bootbus CS2 (`0x1b040000`) exposed as `/sys/class/leds/pa200:*` — `STATUS` glows amber during boot and turns solid green when ready; `FAN`, `TEMP`, and `ALARM` reflect live hardware health; all 11 LEDs are configurable in LuCI.
 - **Power-Optimized Kernel:** Eliminated the 1,000 IRQ/s `oct_ilm` wakeups, enabled tickless idle (`CONFIG_NO_HZ_IDLE`), PCIe ASPM `powersave`, dual-core `r4k_wait` idle, and reduced idle fan speed.
 - **All 5 RJ-45 Ethernet Ports Working with Factory MACs:**
@@ -75,7 +78,7 @@ sudo make flash DEV=/dev/sdX
 
 ## Tested Hardware & Known Limitations
 
-- **Tested Unit:** Palo Alto Networks **PA-200** — Board `MERLIN` rev `1.0`, SoC `OCTEON CN6320-AAP pass 2.2` (dual-core 800 MHz), `U-Boot 4.1.6.0-7` (Apr 2012), 4 GB & 8 GB DDR3 RAM, Virtium StorFly 16 GB SATA SSD.
+- **Tested Unit:** Palo Alto Networks **PA-200** — Board `MERLIN` rev `1.0`, SoC `OCTEON CN6320-AAP pass 2.2` (dual-core 800 MHz), `U-Boot 4.1.6.0-7` (Apr 2012), 4 GB & 8 GB ECC DDR3 RAM, Virtium StorFly 16 GB SATA SSD, Intel Centrino Advanced-N 6205 Mini-PCIe Wi-Fi, dual 40 mm 3-pin fans (`FAN2` + `FAN1`).
 - **Known Limitations (see [Technical Details](docs/TECHNICAL_DETAILS.md#known-limitations--caveats)):**
   - **Newer PA-200 revisions (CN6220 / U-Boot 8.x):** Not yet verified; always test on a **spare SSD** first and keep a backup of the original SSD.
   - **I2C-0 address `0x61` warning:** Do **not** probe `0x61` on I2C bus 0 with `i2cget`/`i2cdump` — it can wedge the I2C bus until a physical power cycle.
@@ -92,9 +95,9 @@ sudo make flash DEV=/dev/sdX
 ├── README.md                       # Project overview (this file)
 ├── openwrt-pa200/
 │   ├── OPENWRT_COMMIT              # Tested upstream OpenWrt 24.10 commit hash
-│   ├── pa200.config                # Minimal OpenWrt .config seed (includes LuCI & tools)
+│   ├── pa200.config                # Full OpenWrt .config seed (LuCI, VPN, SQM, LXC, USB, Wi-Fi)
 │   ├── paloalto-pa200-openwrt-24.10.patch  # Complete diff against OpenWrt 24.10
-│   └── files/                      # New files copied into OpenWrt (PA-200 DTS)
+│   └── files/                      # PA-200 DTS, kernel patches (410/411/412) & base-files (fan/LEDs)
 ├── scripts/
 │   ├── build_openwrt_pa200.sh      # Reproducible build & release packaging script
 │   └── flash_pa200_ssd.sh          # Safe SATA SSD partitioning & flashing script
@@ -104,6 +107,7 @@ sudo make flash DEV=/dev/sdX
 │   ├── es/GUIA.md                  # Full step-by-step tutorial (Spanish)
 │   ├── TECHNICAL_DETAILS.md        # Engineering details of the port
 │   ├── HARDWARE_FINDINGS.md        # Hardware teardown, IC BOM & memory/bus maps
+│   ├── PA220_FEASIBILITY.md        # Palo Alto PA-220 (CN7130) feasibility study (on hold)
 │   └── NOTES_FOR_OTHER_PORTS.md    # Reusable takeaways for other Octeon ports
 ├── pictures/                       # High-resolution motherboard & IC photos
 └── logs/                           # Reference U-Boot, stock PAN-OS & OpenWrt boot logs

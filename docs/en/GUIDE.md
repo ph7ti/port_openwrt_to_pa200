@@ -164,15 +164,21 @@ Default PA-200 OpenWrt port mapping (looking at the front panel):
 
 ---
 
-## Front-Panel LEDs & Variable Fan Speed
+## Front-Panel LEDs, Dual-Fan Control & Hardware Expansions (v2.0)
 
 - **Automatic Front-Panel LEDs:** `STATUS` glows **amber** during boot and switches to **solid green** once OpenWrt is ready; `FAN` and `TEMP` glow **green** when healthy (switching to red/amber and triggering `ALARM` red on fan stall or overheating). All 11 LEDs (`/sys/class/leds/pa200:*`) can also be customized in LuCI under **System → LED Configuration**.
-- **Automatic Variable Fan Control (`pa200-fancontrol`):** Monitors CPU and DDR3 DIMM temperatures and smoothly regulates the fan between **~2,720 RPM** (quiet idle) and **4,115 RPM** (full load), with an automatic 100% fail-safe. To customize thresholds or switch mode (`auto` / `quiet` / `full`):
+- **Automatic Dual-Fan Thermal Control (`pa200-fancontrol`):**
+  - **Primary Fan (`FAN2`):** Monitors CPU and DDR3 DIMM temperatures and smoothly regulates speed between **~2,720 RPM** (quiet idle) and **4,115 RPM** (full load) with 2 °C hysteresis and 100% fail-safe.
+  - **Auxiliary 2nd Fan Header (`FAN1`, next to DDR3 slot `J10`):** Unlocked automatically via DC mode (`pwm1_mode = 0`, ~4,100–4,300 RPM). Choose `auto` (turns on when ≥ 55 °C), `always`, or `off`:
   ```sh
-  uci set pa200_fan.main.mode='auto'   # auto | quiet | full
+  uci set pa200_fan.main.mode='auto'        # Primary FAN2: auto | quiet | full
+  uci set pa200_fan.main.fan1_mode='auto'   # Auxiliary FAN1: auto | always | off
+  uci set pa200_fan.main.fan1_on_temp='55'  # Threshold (°C) for FAN1 in auto mode
   uci commit pa200_fan
   /etc/init.d/pa200-fancontrol restart
   ```
+- **Internal Mini-PCIe Wi-Fi (`358 RB` / `J5-1`, PCIe Port 0):** The soldered half-height Mini-PCIe slot is active on PCIe Port 0! Drivers & firmware for **Intel (`iwlwifi` + `iwl6000g2a` for Centrino 6205)**, **Atheros/Qualcomm (`ath9k`, `ath10k` + `qca988x`)**, and **MediaTek (`mt76x2`)** plus `wpad-basic-mbedtls` and `iw` are preinstalled. Attach external **U.FL (MHF1) → RP-SMA** antennas before enabling the radio under **Network → Wireless** in LuCI. *(Note: Intel Centrino 6205 supports 2.4 GHz AP and 2.4/5 GHz Client; use Atheros/MediaTek for full 5 GHz AP. mSATA SSDs are not compatible because the slot carries PCIe lanes.)*
+- **Preinstalled v2.0 Features:** WireGuard (+ LuCI), OpenVPN (+ LuCI), Tailscale-ready (`opkg update && opkg install tailscale`), SQM/CAKE (+ LuCI), LXC container-ready (`opkg update && opkg install lxc`), IPsec/GRE/VXLAN/LACP/`conntrack-netlink`/`nft-tproxy`/`nft-bridge`, USB storage (`ext4`/`FAT32`/`exFAT`/`NTFS3`), USB 4G/5G tethering & Gigabit failover, and USB-Serial console server drivers.
 
 ---
 
