@@ -32,8 +32,8 @@ Refer to high-resolution photos in [pictures/](../pictures/):
 | **SATA Controller** | **Silicon Image `SiI3132CNU`** (`QCN339.1-1`) | PCIe Port 1 (`01:00.0`, `1095:3132`) | `sata_sil24` (`CONFIG_SATA_SIL24=y`) | [SATA Close-up](../pictures/20261203_160858.jpg) |
 | **Quad Data Ethernet PHY** | **Marvell `88E1240`** (under small heatsink + `GST5009 LF` magnetics) | MDIO `smi0` (`0x1180000001800`) @ `0x00`–`0x03`, PHY ID `0x01410e31` | `marvell` (`CONFIG_MARVELL_PHY=y`) | [Front Ports / PHY](../pictures/20261203_160722.jpg) |
 | **Mgmt Ethernet PHY** | **Broadcom `BCM5241`** (`U12`, 25 MHz xtal + `Pulse H1102NL`) | MDIO `smi1` (`0x1180000001900`) @ `0x00`, PHY ID `0x0143bc31` | `broadcom` (`CONFIG_BROADCOM_PHY=y`) | [Mgmt PHY & Console](../pictures/20261203_160736.jpg) |
-| **CPLD** | **Lattice `LCMXO640C-3TN100C`** (MachXO 640) | Bootbus / memory-mapped | Proprietary (`cpld_reg` in U-Boot) | [CPLD & Hwmon](../pictures/20261203_161019.jpg) |
-| **Hardware Monitor** | **Winbond `W83792G`** (`U10`) | I2C (`hmd` in U-Boot) | `w83792d` (`CONFIG_SENSORS_W83792D=y`) | [CPLD & Hwmon](../pictures/20261203_161019.jpg) |
+| **CPLD** | **Lattice `LCMXO640C-3TN100C`** (MachXO 640) | Bootbus CS2 `0x1b040000` (8-bit, 64 KiB) | Built-in PA-200 CPLD LED driver (`/sys/class/leds/pa200:*`) | [CPLD & Hwmon](../pictures/20261203_161019.jpg) |
+| **Hardware Monitor** | **Winbond `W83792G`** (`U10`) | I2C `twsi0` (`0-002c`, subclient `0x48`) | `w83792d` (`CONFIG_SENSORS_W83792D=y`) + PA-200 PWM quirk | [CPLD & Hwmon](../pictures/20261203_161019.jpg) |
 | **RTC** | **Intersil/Xicor `X1226`** (+ `CR1220` coin cell) | I2C `twsi0` (`0-006f`) | `rtc-x1205` (`CONFIG_RTC_DRV_X1205=y`) | [Battery Area](../pictures/20261203_160736.jpg) |
 | **Boot NOR Flash** | 8 MiB CFI parallel NOR (`U34`, TSOP-56, `QC OK` sticker) | Bootbus CS0 `0x1f400000` (1×16 in 8-bit bank) | Intentionally disabled in DTS for safety | [Flash & JTAG](../pictures/20261203_161019.jpg) |
 | **Clock Generator** | `ICS 413512B1100L` | Clock tree | Hardware configured | [Board Center](../pictures/20261203_160736.jpg) |
@@ -76,25 +76,43 @@ Next to the SATA connector ([20261203_160858.jpg](../pictures/20261203_160858.jp
 0x00  0x0143bc31  down   # Broadcom BCM5241 (mgmt0)
 ```
 
-### I2C Bus 0 (`i2cdetect -y 0`, read-byte mode)
-- `0x30`, `0x31`: DDR3 DIMM SPD write-protect / thermal sensor
+### I2C Bus 0 (`twsi0`, `0x1180000001000`)
+- `0x18`, `0x19`: DDR3 DIMM 0 & DIMM 1 JEDEC JC42.4 thermal sensors (`jc42`, ~38–43 °C)
+- `0x2c`: **Winbond `W83792G`** hardware monitor (`w83792d`, vendor `0x5c`, chip `0x7a`) — CPU temp on `temp1_input` (~50 °C), chassis fan tach on `fan2_input` (`fan2_div=8`), 3-wire fan PWM on `pwm2` (reg `0x83`; requires FAN2 pre-scale reg `0x82 = 0xff` for ~23 Hz smooth control from **2,721 to 4,115 RPM**!)
+- `0x30`, `0x31`: DDR3 DIMM SPD write-protect
+- `0x48`: `W83792G` internal I2C subclient
 - `0x50`, `0x51`: DDR3 DIMM 0 & DIMM 1 SPD EEPROMs
 - `0x54`, `0x57`: Board / TLV EEPROMs
+- `0x61`: **WARNING — DO NOT PROBE** with `i2cget`/`i2cdump` (wedges I2C-0 SDA low until physical power cycle)
 - `0x6f`: Xicor/Intersil `X1226` RTC (`rtc-x1205`)
-- Winbond `W83792G` (read by U-Boot `hmd`: CPU VCore `+1.000V`, DDR `+1.576V`, 5VCC `+5.150V`, CPU Temp `+49°C`)
 
-### CPLD Registers (U-Boot `cpld_reg display`)
+### CPLD Registers (Bootbus CS2 @ `0x1b040000`, 8-bit)
 ```text
-MERLIN_CPLD_REG_VERSION (0)         = 0x15
-MERLIN_CPLD_REG_PWD_GOOD_STATUS (1) = 0xff
-MERLIN_CPLD_REG_RESET_CTRL (2)      = 0xff
-MERLIN_CPLD_REG_LED_CTRL0 (3)       = 0x1
-MERLIN_CPLD_REG_LED_CTRL1 (4)       = 0x0
-MERLIN_CPLD_REG_GPIO_CAV (5)        = 0x0
-MERLIN_CPLD_REG_PW_SHUTDOWN (6)     = 0x3
-MERLIN_CPLD_REG_FAIL_SAFE_NOTIF (7) = 0x1
-MERLIN_CPLD_REG_FAIL_SAFE_CTRL (8)  = 0x0
+Offset 0  MERLIN_CPLD_REG_VERSION          = 0x15  (RO)
+Offset 1  MERLIN_CPLD_REG_PWD_GOOD_STATUS  = 0xff  (RO)
+Offset 2  MERLIN_CPLD_REG_RESET_CTRL       = 0xff  (DO NOT WRITE — resets board!)
+Offset 3  MERLIN_CPLD_REG_LED_CTRL0        = 0x01  (RW, 7 bits implemented: 0x7f)
+Offset 4  MERLIN_CPLD_REG_LED_CTRL1        = 0x00  (RW, 4 bits implemented: 0x0f)
+Offset 5  MERLIN_CPLD_REG_GPIO_CAV         = 0x00
+Offset 6  MERLIN_CPLD_REG_PW_SHUTDOWN      = 0x03  (DO NOT WRITE — powers off board!)
+Offset 7  MERLIN_CPLD_REG_FAIL_SAFE_NOTIF  = 0x01
+Offset 8  MERLIN_CPLD_REG_FAIL_SAFE_CTRL   = 0x00
 ```
+
+#### Complete Front-Panel LED Bit Map (Verified Live)
+| Register | Bit | Mask | Front-Panel LED | Color | Linux `/sys/class/leds/` Device |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `LED_CTRL0` (3) | 0 | `0x01` | `PWR` | Green (also stays lit at `0x00`) | `pa200:green:power` |
+| `LED_CTRL0` (3) | 1 | `0x02` | `FAN` | Green | `pa200:green:fan` |
+| `LED_CTRL0` (3) | 2 | `0x04` | `FAN` | Red | `pa200:red:fan` |
+| `LED_CTRL0` (3) | 3 | `0x08` | `ALARM` | Green | `pa200:green:alarm` |
+| `LED_CTRL0` (3) | 4 | `0x10` | `ALARM` | Red | `pa200:red:alarm` |
+| `LED_CTRL0` (3) | 5 | `0x20` | `STATUS` | Green | `pa200:green:status` |
+| `LED_CTRL0` (3) | 6 | `0x40` | `STATUS` | Amber / Orange | `pa200:amber:status` |
+| `LED_CTRL1` (4) | 0 | `0x01` | `HA` | Green | `pa200:green:ha` |
+| `LED_CTRL1` (4) | 1 | `0x02` | `HA` | Amber / Orange | `pa200:amber:ha` |
+| `LED_CTRL1` (4) | 2 | `0x04` | `TEMP` | Green | `pa200:green:temp` |
+| `LED_CTRL1` (4) | 3 | `0x08` | `TEMP` | Amber / Orange | `pa200:amber:temp` |
 
 ### Stock 8 MiB CFI NOR Flash MTD Layout (Reference Only — DO NOT OVERWRITE)
 ```text

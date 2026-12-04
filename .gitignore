@@ -10,10 +10,15 @@
 *.bin
 *.tar.gz
 
-# Local scratch, drafts & OS files
+# Local scratch, credentials, drafts & OS files
 /tmp/
 /bootlog.txt
 /PRJ_Port_OpenWrt_to_PA200.md
+.env
+.env.*
+*.secret
+*askpass*
+*credentials*
 .DS_Store
 *~
 *.swp

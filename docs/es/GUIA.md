@@ -153,11 +153,26 @@ Asignación predeterminada de puertos en OpenWrt (mirando el panel frontal):
 4. Establece una contraseña de `root` y verifica el sistema:
    ```sh
    passwd
-   free -m        # Confirma toda la RAM (4 GB u 8 GB)
-   df -h          # Confirma el rootfs ext4 (~14,4 GB en SSD de 16 GB)
-   ip a           # Confirma mgmt0 + lan0..lan3 con sus MAC de fábrica
-   hwclock -r     # Confirma el RTC X1226 (cambia la pila CR1220 si la hora se reinicia al apagar)
+   cat /sys/devices/system/cpu/online  # Debe mostrar: 0-1 (ambos núcleos activos)
+   free -m                             # Confirma toda la RAM (4 GB u 8 GB)
+   df -h                               # Confirma el rootfs ext4 (~14,4 GB en SSD de 16 GB)
+   ip a                                # Confirma mgmt0 + lan0..lan3 con sus MAC de fábrica
+   hwclock -r                          # Confirma el RTC X1226 (cambia la pila CR1220 si se reinicia)
+   cat /sys/bus/i2c/devices/0-002c/fan2_input   # RPM actual del ventilador (~2720 en reposo)
+   ls /sys/class/leds/                 # Los 11 LEDs del panel frontal (CPLD)
    ```
+
+---
+
+## LEDs del Panel Frontal y Control Variable del Ventilador
+
+- **LEDs Automáticos:** `STATUS` se ilumina en **ámbar/naranja** durante el arranque y cambia a **verde fijo** cuando OpenWrt está listo; `FAN` y `TEMP` permanecen **verdes** en operación normal (cambiando a rojo/ámbar y activando `ALARM` rojo ante fallo del ventilador o sobrecalentamiento). Los 11 LEDs (`/sys/class/leds/pa200:*`) también son configurables en LuCI en **System → LED Configuration**.
+- **Control Automático del Ventilador (`pa200-fancontrol`):** Supervisa las temperaturas de la CPU y los módulos DDR3 y regula suavemente el ventilador entre **~2.720 RPM** (silencioso en reposo) y **4.115 RPM** (carga máxima), con *fail-safe* automático al 100%. Para ajustar el perfil (`auto` / `quiet` / `full`):
+  ```sh
+  uci set pa200_fan.main.mode='auto'   # auto | quiet | full
+  uci commit pa200_fan
+  /etc/init.d/pa200-fancontrol restart
+  ```
 
 ---
 

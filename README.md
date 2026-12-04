@@ -13,7 +13,10 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
 ## Highlights
 
 - **Zero U-Boot Flash Modification:** Exploits the stock PanOS U-Boot fallback (`ide 2:1 /boot/vmlinux.oct2-mp`) for automatic 5-second power-on boot. Reinstalling the original Virtium SSD restores stock PAN-OS immediately.
-- **Full Storage & RAM Support:** Uses the full SATA SSD (~14.4 GiB `ext4` rootfs on stock 16 GB SSD, or larger SATA SSDs) and automatically unlocks **all installed DDR3 RAM** (tested with both **4 GB** stock and **8 GB** upgraded with a second DIMM!).
+- **Dual-Core SMP & Full RAM Support:** Both **Cavium OCTEON II CN6320 cores (2× 800 MHz)** are online (`0-1`), using the full SATA SSD (~14.4 GiB `ext4` rootfs on stock 16 GB SSD, or larger SATA SSDs) and automatically unlocking **all installed DDR3 RAM** (tested with both **4 GB** stock and **8 GB** upgraded with a second DIMM!).
+- **Automatic Variable Fan Speed & Thermal Sensors:** Winbond `W83792G` (`0-002c`) + dual DDR3 DIMM `jc42` (`0-0018`, `0-0019`) sensors with a low-frequency PWM quirk (`0x82 = 0xff`, ~23 Hz) and `pa200-fancontrol` UCI daemon — quiet **~2,720 RPM** at idle ramping smoothly up to **4,115 RPM** under load, with 2 °C hysteresis and 100% fail-safe.
+- **Full Front-Panel CPLD LED Support (11 Native Linux LEDs):** Reverse-engineered Lattice `LCMXO640C` CPLD on Bootbus CS2 (`0x1b040000`) exposed as `/sys/class/leds/pa200:*` — `STATUS` glows amber during boot and turns solid green when ready; `FAN`, `TEMP`, and `ALARM` reflect live hardware health; all 11 LEDs are configurable in LuCI.
+- **Power-Optimized Kernel:** Eliminated the 1,000 IRQ/s `oct_ilm` wakeups, enabled tickless idle (`CONFIG_NO_HZ_IDLE`), PCIe ASPM `powersave`, dual-core `r4k_wait` idle, and reduced idle fan speed.
 - **All 5 RJ-45 Ethernet Ports Working with Factory MACs:**
   - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
   - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
@@ -62,20 +65,19 @@ sudo make flash DEV=/dev/sdX
 | [User Guide (English)](docs/en/GUIDE.md) | Step-by-step tutorial from opening the chassis to first boot, LuCI, SSH & reverting |
 | [Guia de Uso (Português)](docs/pt/GUIA.md) | Tutorial passo a passo completo em português (abertura do chassi até o primeiro uso) |
 | [Guía de Uso (Español)](docs/es/GUIA.md) | Tutorial paso a paso completo en español (apertura del chasis hasta el primer uso) |
-| [Technical Details](docs/TECHNICAL_DETAILS.md) | Deep dive into everything modified (DTS, `sata_sil24`, `mem=2560` fix, U-Boot fallback, PHYs) |
+| [Technical Details](docs/TECHNICAL_DETAILS.md) | Deep dive into everything modified (DTS, SMP, `mem=` fix, `sata_sil24`, W83792G fan PWM, CPLD LEDs, power tuning) |
 | [Hardware Findings](docs/HARDWARE_FINDINGS.md) | Complete board reverse engineering, chip BOM, photos, MDIO/I2C/CPLD/MTD maps & 8 GB RAM upgrade |
+| [PA-220 Feasibility Study (On Hold)](docs/PA220_FEASIBILITY.md) | Hardware comparison and OpenWrt feasibility analysis for the quad-core CN7130 Palo Alto PA-220 |
 | [Notes for Other Ports](docs/NOTES_FOR_OTHER_PORTS.md) | Reusable lessons for porting OpenWrt to other Cavium Octeon enterprise appliances |
 
 ---
 
 ## Tested Hardware & Known Limitations
 
-- **Tested Unit:** Palo Alto Networks **PA-200** — Board `MERLIN` rev `1.0`, SoC `OCTEON CN6320-AAP pass 2.2` (800 MHz), `U-Boot 4.1.6.0-7` (Apr 2012), 4 GB & 8 GB DDR3 RAM, Virtium StorFly 16 GB SATA SSD.
+- **Tested Unit:** Palo Alto Networks **PA-200** — Board `MERLIN` rev `1.0`, SoC `OCTEON CN6320-AAP pass 2.2` (dual-core 800 MHz), `U-Boot 4.1.6.0-7` (Apr 2012), 4 GB & 8 GB DDR3 RAM, Virtium StorFly 16 GB SATA SSD.
 - **Known Limitations (see [Technical Details](docs/TECHNICAL_DETAILS.md#known-limitations--caveats)):**
-  - **1 of 2 CPU cores active in Linux 6.6:** Even though U-Boot loads the kernel with `coremask: 0x3`, Linux 6.6 currently brings up 1 core (`smp: Brought up 1 node, 1 CPU`) due to a `cvmx_bootinfo` coremask layout difference with the 2012 U-Boot.
-  - **CPLD / Front-panel status LEDs:** No mainline driver for the proprietary Lattice `LCMXO640C` CPLD yet; LEDs remain in bootloader defaults.
-  - **Winbond W83792G hwmon:** Driver (`CONFIG_SENSORS_W83792D=y`) is built-in, but its I2C DT node is not yet mapped; fan runs safely at hardware default speed.
   - **Newer PA-200 revisions (CN6220 / U-Boot 8.x):** Not yet verified; always test on a **spare SSD** first and keep a backup of the original SSD.
+  - **I2C-0 address `0x61` warning:** Do **not** probe `0x61` on I2C bus 0 with `i2cget`/`i2cdump` — it can wedge the I2C bus until a physical power cycle.
   - **Harmless boot warning:** `** Bad partition - ide 2:6 **` during U-Boot startup is **expected** — it triggers automatic fallback to partition 1 (`ide 2:1`) without modifying U-Boot Flash.
 
 ---

@@ -48,7 +48,12 @@ Kernel panic - not syncing: early_init_dt_alloc_memory_arch: Failed to allocate 
 ```
 
 ### Our Fix (`patches-6.6/120-cmdline-hack.patch` + `image/Makefile`)
-OpenWrt's `octeon` target already enables `CONFIG_IMAGE_CMDLINE_HACK=y`, where a leading `-` in `CMDLINE` replaces `arcs_cmdline`. We extended `octeon_use_image_cmdline()` in `target/linux/octeon/patches-6.6/120-cmdline-hack.patch` so it clears U-Boot's broken unitless `mem=2560` and honors an explicit `mem=` (with proper `M` suffix) from our embedded `CMDLINE:` slot:
+OpenWrt's `octeon` target already enables `CONFIG_IMAGE_CMDLINE_HACK=y`, where a leading `-` in `CMDLINE` replaces `arcs_cmdline`. However, leaving `mem=4096M` or `mem=8192M` inside `arcs_cmdline` triggers generic MIPS `early_parse_mem()`, which **overwrites** Octeon's `cvmx_bootmem` physical RAM map and breaks `octeon_bootinfo` (`Incompatible bootmem descriptor version: 0.0`).
+
+We therefore extended `octeon_use_image_cmdline()` in `target/linux/octeon/patches-6.6/120-cmdline-hack.patch` to:
+1. Reset `max_memory = ULLONG_MAX; reserve_low_mem = 0;` (clearing U-Boot's broken unitless `mem=2560`).
+2. Parse any explicit `mem=...` token into `max_memory` (treating `mem=0` as `ULLONG_MAX`).
+3. **Strip `mem=...` out of `arcs_cmdline` via `memmove()`** so generic MIPS `early_parse_mem()` never overwrites Octeon's `cvmx_bootmem` map!
 
 ```c
 if (replace) {
@@ -63,6 +68,10 @@ if (replace) {
         max_memory = memparse(mem_arg + 4, &endp);
         if (max_memory == 0)
             max_memory = ULLONG_MAX;
+        /* Strip mem= so generic MIPS early_parse_mem() does not overwrite cvmx_bootmem */
+        while (*endp == ' ')
+            endp++;
+        memmove(mem_arg, endp, strlen(endp) + 1);
     }
 }
 ```
@@ -94,7 +103,7 @@ Built on top of Linux 6.6's `/include/ "octeon_3xxx.dtsi"` and embedded directly
 | **MDIO & Data PHYs** | `smi0` (`0x1180000001800`): `phy0`–`phy3` @ `0..3` → `pip/interface@0/ethernet@0..3` (`lan0`–`lan3`) | Binds the 4 SGMII ports to the **Marvell 88E1240** Quad Gigabit PHY (`0x01410e31`), eliminating deprecated link-status warnings and enabling native carrier/speed negotiation. |
 | **MDIO & Mgmt PHY** | `smi1` (`0x1180000001900`): `mgmtphy` @ `0` → `mix0` (`mgmt0`) | Binds `octeon_mgmt` to the **Broadcom BCM5241** 10/100 MII PHY (`0x0143bc31`). |
 | **Factory MACs** | `local-mac-address = [ 00 00 00 00 00 00 ];` + `/aliases` (`mix0`, `pip`) | Enables Linux's `octeon_fill_mac_addresses()` to populate the real factory MACs from U-Boot `octeon_bootinfo->mac_addr_base` (`b4:0c:25:38:e5:00`–`04`). |
-| **I2C & RTC** | `twsi0` (`0x1180000001000`) with `rtc@6f` (`compatible = "xicor,x1205"`) + `twsi1` (`0x1180000001200`) | Registers the onboard Intersil/Xicor X1226 RTC as `/dev/rtc0`. |
+| **I2C, RTC & Thermal/Fan** | `twsi0` (`0x1180000001000`): `jc42@18`, `jc42@19` (DDR3 DIMM temps), `hwmon@2c` (`winbond,w83792d`), `rtc@6f` (`xicor,x1205`) + `twsi1` (`0x1180000001200`) | Auto-probes both DDR3 thermal sensors, the Winbond W83792G CPU temp/voltage/fan controller, and the onboard X1226 RTC (`/dev/rtc0`). |
 
 ---
 
@@ -106,8 +115,35 @@ All storage and core PHY drivers are built-in (`=y`) rather than loadable module
 - **`CONFIG_MARVELL_PHY=y`** — Drives the Marvell **88E1240** Quad Gigabit SGMII PHY (`lan0`–`lan3`).
 - **`CONFIG_BROADCOM_PHY=y`** + `CONFIG_BCM_NET_PHYLIB=y` — Drives the Broadcom **BCM5241** 10/100 MII PHY (`mgmt0`).
 - **`CONFIG_RTC_CLASS=y`** + **`CONFIG_RTC_DRV_X1205=y`** (`HCTOSYS` / `SYSTOHC`) — Drives the X1226 RTC (`0-006f`).
-- **`CONFIG_HWMON=y`**, **`CONFIG_SENSORS_W83792D=y`**, **`CONFIG_I2C_CHARDEV=y`** — Hardware monitor driver (Winbond W83792G) and `/dev/i2c-*` access.
-- Already enabled in OpenWrt's `octeon/generic`: `CONFIG_EXT4_FS=y`, `CONFIG_EXT4_USE_FOR_EXT2=y`, `CONFIG_OCTEON_ETHERNET=y`, `CONFIG_OCTEON_MGMT_ETHERNET=y`, `CONFIG_MDIO_OCTEON=y`, `CONFIG_I2C_OCTEON=y`, `CONFIG_OCTEON_WDT=y`, `CONFIG_HW_RANDOM_OCTEON=y`, `CONFIG_USB_EHCI_HCD_PLATFORM=y`, `CONFIG_USB_OHCI_HCD_PLATFORM=y`.
+- **`CONFIG_HWMON=y`**, **`CONFIG_SENSORS_W83792D=y`**, **`CONFIG_SENSORS_JC42=y`**, **`CONFIG_SENSORS_LM75=y`**, **`CONFIG_I2C_CHARDEV=y`** — Winbond W83792G hardware monitor (`0-002c`), DDR3 DIMM JC42 thermal sensors (`0-0018`, `0-0019`), and `/dev/i2c-*` access.
+- **Power optimization options:**
+  - `# CONFIG_OCTEON_ILM is not set` — Removes the Octeon Interrupt Latency Monitor that fired **1,000 interrupts/second** continuously, keeping the CPU awake.
+  - `CONFIG_NO_HZ=y` + `CONFIG_NO_HZ_IDLE=y` — Replaces periodic timer ticks (`CONFIG_HZ_PERIODIC`) with tickless idle so both cores stay asleep in `r4k_wait`.
+  - `CONFIG_PCIEASPM=y` + `CONFIG_PCIEASPM_POWERSAVE=y` — Enables PCIe Active State Power Management (`powersave` policy).
+- Already enabled in OpenWrt's `octeon/generic`: `CONFIG_EXT4_FS=y`, `CONFIG_EXT4_USE_FOR_EXT2=y`, `CONFIG_OCTEON_ETHERNET=y`, `CONFIG_OCTEON_MGMT_ETHERNET=y`, `CONFIG_MDIO_OCTEON=y`, `CONFIG_I2C_OCTEON=y`, `CONFIG_OCTEON_WDT=y`, `CONFIG_HW_RANDOM_OCTEON=y`, `CONFIG_USB_EHCI_HCD_PLATFORM=y`, `CONFIG_USB_OHCI_HCD_PLATFORM=y`, `CONFIG_LEDS_CLASS=y`.
+
+---
+
+## 4B. Dual-Core SMP, Variable Fan Control & CPLD LEDs
+
+### 1. Enabling Both CPU Cores (`patches-6.6/410-pa200-smp-and-bootbus.patch`)
+Although stock U-Boot launches the kernel with `coremask: 0x3`, its older `cvmx_bootinfo` structure leaves `sysinfo->core_mask` incomplete for Linux 6.6. Merging `octeon_boot_desc_ptr->core_mask` into `sysinfo->core_mask.coremask_bitmap[0]` in `arch/mips/cavium-octeon/setup.c` brings up **both CN6320 cores (`0-1`)** cleanly (`smp: Brought up 1 node, 2 CPUs`, 1600 BogoMIPS per core) with Core 1 idling in `r4k_wait`.
+
+### 2. Variable Fan Speed Control (`patches-6.6/411-pa200-w83792d-pwm-prescale.patch` + `pa200-fancontrol`)
+Stock U-Boot leaves the Winbond `W83792G` FAN2 pre-scale register (`0x82`) at `0x81` (~1.5 kHz PWM), which keeps the PA-200's 3-wire fan transistor saturated at ~4,100 RPM for any non-zero duty cycle.
+- Writing **`0x82 = 0xff`** (low-frequency clock + max prescale 128 → **~23 Hz PWM**) inside `w83792d_init_client()` (gated by `of_machine_is_compatible("paloalto,pa-200")`) unlocks smooth, linear speed control via standard Linux `pwm2`:
+  - `pwm2 = 16` → **~2,721 RPM** (quiet idle)
+  - `pwm2 = 32` → **~2,960 RPM**
+  - `pwm2 = 64` → **~3,245 RPM**
+  - `pwm2 = 112` → **~3,650 RPM**
+  - `pwm2 = 160` → **~3,924 RPM**
+  - `pwm2 = 240` → **~4,115 RPM** (100% full speed)
+- Because W83792G's `temp2` and `temp3` inputs are unconnected (`-30.5 °C`) while the CPU thermistor is on `temp1` (`~50 °C`), our lightweight UCI service (`/etc/init.d/pa200-fancontrol`, `/etc/config/pa200_fan`) monitors **CPU `temp1` + both DDR3 DIMM `jc42` sensors**, applies 2 °C downward hysteresis, sets `fan2_div = 8`, drives the `FAN`/`TEMP`/`ALARM` LEDs, and enforces an unconditional **100% fail-safe** on exit or sensor failure.
+
+### 3. Lattice `LCMXO640C` CPLD LED Driver (`patches-6.6/410-pa200-smp-and-bootbus.patch`)
+Reading `CVMX_MIO_BOOT_REG_CFGX(2)` revealed that U-Boot maps the CPLD on **Bootbus CS2 at physical `0x1b040000`** (8-bit, 64 KiB). Live bit testing mapped all 11 implemented LED bits across `LED_CTRL0` (offset 3, `0x7f`) and `LED_CTRL1` (offset 4, `0x0f`).
+- Our kernel driver exposes all 11 LEDs as standard **`/sys/class/leds/pa200:*`** devices (spinlock-protected) while keeping `RESET_CTRL` (offset 2) and `PW_SHUTDOWN` (offset 6) strictly read-only.
+- Boot sequence: kernel initializes `PWR` green + `STATUS` amber (`0x41`); once OpenWrt userspace finishes booting (`etc/board.d/01_leds`), `STATUS` switches to **solid green**; `pa200-fancontrol` dynamically maintains `FAN` (green/red), `TEMP` (green/amber), and `ALARM` (red on fault). All 11 LEDs are also configurable in LuCI (`System → LED Configuration`).
 
 ---
 
@@ -115,6 +151,8 @@ All storage and core PHY drivers are built-in (`=y`) rather than loadable module
 
 - **`base-files/lib/preinit/01_sysinfo`:** Palo Alto's custom `CVMX_BOARD_TYPE_MERLIN` shares the same numeric enum ID as `CVMX_BOARD_TYPE_UBNT_E200`. Returning early on `"paloalto,pa-200"*` lets OpenWrt's generic Device Tree sysinfo handler set `/tmp/sysinfo/board_name` = `paloalto,pa-200` and `model` = `Palo Alto Networks PA-200`.
 - **`base-files/etc/board.d/01_network`:** Configures `mgmt0 lan1 lan2 lan3` as `br-lan` (`192.168.1.1/24` with DHCP + LuCI) and `lan0` as `wan` (DHCP).
+- **`base-files/etc/board.d/01_leds`:** Switches `pa200:green:status` ON and `pa200:amber:status` OFF once OpenWrt finishes booting.
+- **`base-files/etc/config/pa200_fan` + `etc/init.d/pa200-fancontrol` + `usr/sbin/pa200-fancontrol`:** Automatic thermal fan speed & `FAN`/`TEMP`/`ALARM` LED controller, enabled automatically via `etc/uci-defaults/99-pa200-init`.
 - **`base-files/lib/upgrade/platform.sh`:** Adds `paloalto,pa-200` support so `sysupgrade` writes the new kernel to `/dev/sda1` (`/boot/vmlinux.oct2-mp`, `ext3`) and rootfs to `/dev/sda2`.
 - **`image/Makefile`:** Adds `Device/paloalto_pa200` with `KERNEL := kernel-bin | strip-kernel | patch-cmdline | append-dtb-elf` and preinstalls `blkid`, `ethtool`, `i2c-tools`, `kmod-of-mdio`, `mdio-tools`, `pciutils`, and `sfdisk`.
 
@@ -122,19 +160,14 @@ All storage and core PHY drivers are built-in (`=y`) rather than loadable module
 
 ## 6. Known Limitations & Caveats
 
-1. **Single CPU core brought up in Linux 6.6 (`1 of 2 cores`):**
-   - Although U-Boot reports `Bootloader: Done loading app on coremask: 0x3` (both cores of the CN6320), Linux 6.6 prints `smp: Brought up 1 node, 1 CPU`.
-   - **Likely cause:** In `arch/mips/cavium-octeon/setup.c` (`lines 712–719`), Linux 6.6 reads `octeon_bootinfo->ext_core_mask` if `minor_version >= 4`, or `octeon_bootinfo->core_mask` otherwise, whereas `octeon_boot_desc_ptr->core_mask` holds `0x3`. Investigating `octeon_bootinfo->major_version/minor_version/core_mask` vs `octeon_boot_desc_ptr->core_mask` is a great first contribution for enabling full 2-core SMP!
-2. **Front-panel status LEDs & CPLD (`Lattice LCMXO640C`):**
-   - Controlled via proprietary CPLD registers (`MERLIN_CPLD_REG_LED_CTRL0/1`, `RESET_CTRL`, `FAIL_SAFE_*`; in stock PAN-OS via `merlin_port_link.ko`). No mainline Linux driver exists yet, so chassis LEDs remain in their bootloader defaults.
-3. **Winbond `W83792G` hardware monitor (`hwmon`):**
-   - While `CONFIG_SENSORS_W83792D=y` is built into the kernel and U-Boot's `hmd` command reads voltages and temperatures from it, its exact I2C address (`0x2c`–`0x2f`) is not yet instantiated in the DTS (SMBus quick-write is unsupported on `i2c-octeon`, so `i2cdetect -y -r 0` is needed to confirm the address). The chassis fan runs safely at its hardware default speed.
-4. **Hardware revisions & U-Boot versions:**
-   - Verified on **MERLIN rev 1.0**, **CN6320-AAP pass 2.2**, **U-Boot 4.1.6.0-7** (Apr 2012).
+1. **Hardware revisions & U-Boot versions:**
+   - Verified on **MERLIN rev 1.0**, **CN6320-AAP pass 2.2** (dual-core 800 MHz), **U-Boot 4.1.6.0-7** (Apr 2012), 4 GB & 8 GB DDR3 RAM.
    - Newer PA-200 boards (e.g., `MERLIN` rev `2.0`, `CN6220-AAP`, `U-Boot 8.x`) may have different U-Boot defaults or signature/lockdown behavior. Always test on a spare SSD first.
-5. **Harmless `** Bad partition - ide 2:6 **` & `UBNT E200/E220` messages at boot:**
+2. **Do NOT probe I2C-0 address `0x61`:**
+   - Running `i2cget` or `i2cdump` on I2C bus 0 address `0x61` wedges SDA low until a physical power cycle (which also prevents warm `reboot` and RTC access until power-cycled).
+3. **Harmless `** Bad partition - ide 2:6 **` & `UBNT E200/E220` messages at boot:**
    - Both are completely harmless: the first triggers U-Boot's automatic fallback to `ide 2:1`; the second is due to the shared Cavium board enum ID (`mmc-slot@0 not found`, no-op).
-6. **RTC backup battery (`CR1220`):**
+4. **RTC backup battery (`CR1220`):**
    - Most retired PA-200 units have a depleted CR1220 coin cell (`rtc-x1205 0-006f: power failure detected`). Replacing the CR1220 cell lets the RTC keep time across power cycles.
-7. **Serial console speed:**
+5. **Serial console speed:**
    - Fixed at `9600 8-N-1` to match stock U-Boot; verbose kernel logs take a few extra seconds to print at 9600 baud (completely normal).

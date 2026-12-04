@@ -153,11 +153,26 @@ Mapeamento padrão das portas frontais no OpenWrt:
 4. Defina a senha de `root` e valide o sistema:
    ```sh
    passwd
-   free -m        # Confirma toda a RAM (4 GB ou 8 GB)
-   df -h          # Confirma o rootfs ext4 (~14,4 GB no SSD de 16 GB)
-   ip a           # Confirma mgmt0 + lan0..lan3 com os MACs de fábrica
-   hwclock -r     # Confirma o RTC X1226 (troque a pilha CR1220 se a hora zerar ao desligar)
+   cat /sys/devices/system/cpu/online  # Deve exibir: 0-1 (ambos os núcleos ativos)
+   free -m                             # Confirma toda a RAM (4 GB ou 8 GB)
+   df -h                               # Confirma o rootfs ext4 (~14,4 GB no SSD de 16 GB)
+   ip a                                # Confirma mgmt0 + lan0..lan3 com os MACs de fábrica
+   hwclock -r                          # Confirma o RTC X1226 (troque a pilha CR1220 se zerar)
+   cat /sys/bus/i2c/devices/0-002c/fan2_input   # Rotação atual da ventoinha (~2720 RPM em repouso)
+   ls /sys/class/leds/                 # Todos os 11 LEDs do painel frontal (CPLD)
    ```
+
+---
+
+## LEDs Frontais e Controle Variável da Ventoinha
+
+- **LEDs Automáticos do Painel Frontal:** `STATUS` acende **laranja/âmbar** durante o boot e muda para **verde fixo** quando o OpenWrt fica pronto; `FAN` e `TEMP` ficam **verdes** quando normais (mudando para vermelho/laranja e acionando `ALARM` vermelho em caso de falha da ventoinha ou superaquecimento). Todos os 11 LEDs (`/sys/class/leds/pa200:*`) também podem ser configurados no LuCI em **System → LED Configuration**.
+- **Controle Automático de Ventoinha (`pa200-fancontrol`):** Monitora as temperaturas da CPU e das memórias DDR3 e ajusta a rotação suavemente entre **~2.720 RPM** (silencioso em repouso) e **4.115 RPM** (carga máxima), com *fail-safe* automático para 100%. Para alterar o perfil (`auto` / `quiet` / `full`):
+  ```sh
+  uci set pa200_fan.main.mode='auto'   # auto | quiet | full
+  uci commit pa200_fan
+  /etc/init.d/pa200-fancontrol restart
+  ```
 
 ---
 

@@ -153,11 +153,26 @@ Default PA-200 OpenWrt port mapping (looking at the front panel):
 4. Set a root password and verify the system:
    ```sh
    passwd
-   free -m        # Confirm full RAM (4 GB or 8 GB)
-   df -h          # Confirm full ext4 rootfs (~14.4 GB on 16 GB SSD)
-   ip a           # Confirm mgmt0 + lan0..lan3 with factory MAC addresses
-   hwclock -r     # Confirm X1226 RTC (replace CR1220 battery if clock resets on power loss)
+   cat /sys/devices/system/cpu/online  # Should show: 0-1 (both cores active)
+   free -m                             # Confirm full RAM (4 GB or 8 GB)
+   df -h                               # Confirm full ext4 rootfs (~14.4 GB on 16 GB SSD)
+   ip a                                # Confirm mgmt0 + lan0..lan3 with factory MAC addresses
+   hwclock -r                          # Confirm X1226 RTC (replace CR1220 battery if clock resets)
+   cat /sys/bus/i2c/devices/0-002c/fan2_input   # Current variable fan RPM (~2720 at idle)
+   ls /sys/class/leds/                 # All 11 front-panel CPLD LEDs
    ```
+
+---
+
+## Front-Panel LEDs & Variable Fan Speed
+
+- **Automatic Front-Panel LEDs:** `STATUS` glows **amber** during boot and switches to **solid green** once OpenWrt is ready; `FAN` and `TEMP` glow **green** when healthy (switching to red/amber and triggering `ALARM` red on fan stall or overheating). All 11 LEDs (`/sys/class/leds/pa200:*`) can also be customized in LuCI under **System → LED Configuration**.
+- **Automatic Variable Fan Control (`pa200-fancontrol`):** Monitors CPU and DDR3 DIMM temperatures and smoothly regulates the fan between **~2,720 RPM** (quiet idle) and **4,115 RPM** (full load), with an automatic 100% fail-safe. To customize thresholds or switch mode (`auto` / `quiet` / `full`):
+  ```sh
+  uci set pa200_fan.main.mode='auto'   # auto | quiet | full
+  uci commit pa200_fan
+  /etc/init.d/pa200-fancontrol restart
+  ```
 
 ---
 

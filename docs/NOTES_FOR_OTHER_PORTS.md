@@ -21,7 +21,11 @@ If you are porting OpenWrt or mainline Linux to another retired **Cavium OCTEON 
 
 | Pitfall | Symptom | Solution |
 | :--- | :--- | :--- |
-| **Unitless `mem=2560` in `bootcmd`** | Instant `Kernel panic: early_init_dt_alloc_memory_arch: Failed to allocate ... bytes` | Cavium's old 2.6.x SDK treated unitless `mem=` as MiB; Linux 6.x `memparse()` treats it as **bytes**! Reset `max_memory = ULLONG_MAX; reserve_low_mem = 0;` in `octeon_use_image_cmdline()` when overriding `cmdline`. |
+| **Unitless `mem=2560` & `mem=` in `arcs_cmdline`** | Instant `Kernel panic: early_init_dt_alloc_memory_arch` OR `User-defined physical RAM map overwrite` + `Incompatible bootmem descriptor version: 0.0` | Cavium's old 2.6.x SDK treated unitless `mem=` as MiB; Linux 6.x `memparse()` treats it as **bytes**! Worse, leaving `mem=4096M` in `arcs_cmdline` triggers generic MIPS `early_parse_mem()` which clobbers `cvmx_bootmem`! Always parse `mem=` into `max_memory` AND strip `mem=...` from `arcs_cmdline` via `memmove()`. |
+| **Only 1 of N CPU cores online (`smp: Brought up 1 CPU`)** | Secondary cores stay offline even when U-Boot prints `coremask: 0x3` | Old vendor U-Boot fills `octeon_boot_desc_ptr->core_mask` while leaving `bootinfo->core_mask`/`ext_core_mask` incomplete. Merge `octeon_boot_desc_ptr->core_mask` into `sysinfo->core_mask.coremask_bitmap[0]` in `arch/mips/cavium-octeon/setup.c`. |
+| **Finding undocumented CPLD / Bootbus peripherals** | Need physical base address of CPLD without risking NOR flash | Read `CVMX_MIO_BOOT_REG_CFGX(0..7)` CSRs directly from kernel init (`base = cfg.s.base << 16`)! On PA-200, CS2 immediately revealed the Lattice CPLD at `0x1b040000` (8-bit) while keeping CS0 NOR flash untouched. |
+| **3-wire fan stuck at 100% on Winbond `W83792G`/`W83792D`** | Changing `pwm2` duty cycle keeps fan at ~4100 RPM | U-Boot leaves the FAN pre-scale register (`0x82`) at high frequency (~1.5 kHz), saturating the 3-wire fan transistor. Setting `0x82 = 0xff` (~23 Hz low-frequency PWM) unlocks smooth linear RPM control. |
+| **1,000 IRQ/s idle wakeups (`oct_ilm`)** | High idle power / CPU never stays asleep | Disable `CONFIG_OCTEON_ILM` and switch from `CONFIG_HZ_PERIODIC` to `CONFIG_NO_HZ_IDLE` + `CONFIG_PCIEASPM_POWERSAVE`. |
 | **U-Boot 2012 `ext2load` vs `ext4`** | `** Unable to read ... **` or corrupt load | Format the boot partition as **classic `ext3` / `ext2`** (`mkfs.ext3 -b 4096 -I 128 -O ^extent,^64bit,^metadata_csum`) and keep it ≤ 2 GiB; put rootfs on a separate `ext4` partition (`sda2`). |
 | **Custom `init=` or `quiet` in U-Boot** | Kernel panic (`Requested init ... failed`) or silent boot | Use OpenWrt's `CONFIG_IMAGE_CMDLINE_HACK=y` with a leading `-` (`CMDLINE := -console=ttyS0,9600n8 root=/dev/sda2 ...`) to completely replace U-Boot's `arcs_cmdline`. |
 | **Wrong UART `clock-frequency` in DTS** | Garbled characters right after `bootconsole [early0] disabled` | Check U-Boot's `IO clock` line (`800 MHz` on CN6320, `600 MHz` on CN6130, `500 MHz` on CN5020) and match `clock-frequency` + `current-speed` in `uart0`. |
@@ -45,9 +49,8 @@ If you are porting OpenWrt or mainline Linux to another retired **Cavium OCTEON 
 
 ---
 
-## 4. Ideas for Community Contributions on This PA-200 Port
+## 4. Ideas for Community Contributions
 
-- **Enable 2nd CPU core (full SMP):** Inspect `octeon_bootinfo->major_version`, `minor_version`, `core_mask`, and `ext_core_mask` vs `octeon_boot_desc_ptr->core_mask` in `arch/mips/cavium-octeon/setup.c` so both CN6320 cores come online.
-- **Winbond `W83792G` hwmon node:** Run `i2cdetect -y -r 0` (and `1`) to identify the exact I2C address (`0x2c`–`0x2f`), add the DT node, and verify `lm-sensors` fan/temperature telemetry.
-- **Lattice `LCMXO640C` CPLD LED driver:** Reverse engineer the bootbus CS/offset of `MERLIN_CPLD_REG_LED_CTRL0/1` (using `u-boot-merlin_mp.bin`) to expose front-panel LEDs via Linux `syscon` / `leds-syscon` or a lightweight platform driver.
-- **Test on PA-200 rev 2.0 (`CN6220` / `U-Boot 8.x`):** Report findings via GitHub Issues or Pull Requests!
+- **Palo Alto PA-220 (`KINGFISHER`, quad-core `CN7130`):** See [PA220_FEASIBILITY.md](PA220_FEASIBILITY.md) — ready for bring-up once hardware and console logs are available.
+- **Test on PA-200 rev 2.0 (`CN6220` / `U-Boot 8.x`):** Report boot logs and any U-Boot/PHY differences via GitHub Issues or Pull Requests.
+- **Upstream OpenWrt submission:** Clean up and submit the `paloalto_pa200` target profile upstream to OpenWrt.

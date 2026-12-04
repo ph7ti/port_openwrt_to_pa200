@@ -107,6 +107,21 @@
 		twsi0: i2c@1180000001000 {
 			clock-frequency = <100000>;
 
+			jc42@18 {
+				compatible = "jedec,jc-42.4-temp";
+				reg = <0x18>;
+			};
+
+			jc42@19 {
+				compatible = "jedec,jc-42.4-temp";
+				reg = <0x19>;
+			};
+
+			hwmon@2c {
+				compatible = "winbond,w83792d";
+				reg = <0x2c>;
+			};
+
 			rtc@6f {
 				compatible = "xicor,x1205";
 				reg = <0x6f>;
