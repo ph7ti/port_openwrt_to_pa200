@@ -1,0 +1,57 @@
+{
+	"admin/pa200": {
+		"title": "PA-200 Appliance",
+		"order": 25,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-pa200" ]
+		}
+	},
+
+	"admin/pa200/overview": {
+		"title": "Dashboard",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "pa200/overview"
+		}
+	},
+
+	"admin/pa200/cooling": {
+		"title": "Thermal & Dual-Fan",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "pa200/cooling"
+		}
+	},
+
+	"admin/pa200/ngfw": {
+		"title": "NGFW & SOC Live",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "pa200/ngfw"
+		}
+	},
+
+	"admin/pa200/lb": {
+		"title": "Load Balancer",
+		"order": 4,
+		"action": {
+			"type": "view",
+			"path": "pa200/lb"
+		}
+	},
+
+	"admin/pa200/leds": {
+		"title": "Front-Panel & CPLD",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "pa200/leds"
+		}
+	}
+}

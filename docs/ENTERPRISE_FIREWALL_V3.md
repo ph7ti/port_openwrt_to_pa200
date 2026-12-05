@@ -27,7 +27,7 @@
 | **Per-IP Traffic & Hardware Graphs** | `nlbwmon` + `luci-app-nlbwmon`, `luci-app-statistics`, `collectd-mod-{cpu,memory,interface,load,conntrack,sensors}`, `lm-sensors` | **Statistics → Graphs** & **Services → Bandwidth Monitor** | **RUNNING** |
 | **Appliance Health CLI Dashboard** | `/usr/bin/pa200-status` | `pa200-status` | Always ready |
 | **HTTPS Management & Admin Tools** | `luci-ssl`, `luci-theme-material`, `luci-app-ddns`, `luci-app-wol`, `openssh-sftp-server`, `tcpdump`, `iperf3`, `mtr`, `htop`, `nano`, `curl` | **`https://192.168.1.1`** / SSH & SFTP | **RUNNING** |
-| **Containers, USB & Mini-PCIe Wi-Fi** | LXC cgroups/namespaces (`veth`/`macvlan`/`br-netfilter`), USB `ext4`/`FAT32`/`exFAT`/`NTFS3`/4G/5G/GbE/Serial, Mini-PCIe Wi-Fi (`iwlwifi`, `ath9k`, `ath10k`, `mt76x2`) | **Network → Wireless** / `opkg install lxc` | **RUNNING** |
+| **Containers, USB & Mini-PCIe Wi-Fi** | LXC cgroups/namespaces (`veth`/`macvlan`/`br-netfilter`), USB `ext4`/`FAT32`/`exFAT`/`NTFS3`/4G/5G/GbE/Serial, Mini-PCIe Wi-Fi (`iwlwifi`, `ath9k`, `ath10k`, `mt76x2`) | **Network → Wireless** / [LXC Guide](LXC_CONTAINERS.md) | **RUNNING** |
 
 ---
 
@@ -52,7 +52,7 @@ All heavy or port-sensitive services ship cleanly in `standby` so first boot nev
 4. **Netifyd (L7 DPI / App-ID) & `arp-scan`:**
    - `netifyd` runs automatically across `br-lan` and `lan0` (~0.1% CPU, ~19 MB RAM). Check live flow stats anytime with `netifyd --status`.
    - Scan LAN devices & vendors with `arp-scan -I br-lan -l`.
-5. **Coming in Project v4.0:** Native **`luci-app-pa200`** LuCI module providing a unified browser dashboard for PA-200 hardware (dual-fan control, ECC EDAC, CPLD LEDs) and NGFW/SOC live telemetry (`Snort 3`, `CrowdSec`, `Netifyd`, `addrwatch`, `FRR`, `strongSwan`).
+5. **Project v4.0 (`luci-app-pa200`) Now Included:** See [PA-200 Native LuCI Dashboard v4.0](PA200_LUCI_V4.md) for the unified browser dashboard (**PA-200 Appliance**) managing PA-200 hardware (dual-fan control, ECC EDAC, CPLD LEDs) and NGFW/SOC live telemetry (`Snort 3`, `CrowdSec`, `Netifyd`, `addrwatch`, `FRR`, `strongSwan`).
 
 ---
 

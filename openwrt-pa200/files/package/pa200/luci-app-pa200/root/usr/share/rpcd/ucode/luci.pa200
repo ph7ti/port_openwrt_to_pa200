@@ -1,0 +1,1069 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 PA-200 OpenWrt Project
+
+'use strict';
+
+import { access, lsdir, popen, readfile, readlink, rename, unlink, writefile } from 'fs';
+import { cursor } from 'uci';
+import { connect } from 'ubus';
+import { init_enabled, init_action, process_list } from 'luci.sys';
+import { statvfs, uname } from 'luci.core';
+
+const ubus = connect();
+
+const HWMON_W83792 = '/sys/bus/i2c/devices/0-002c';
+const CPLD_DIR = '/sys/kernel/pa200_cpld';
+const LED_DIR = '/sys/class/leds';
+const EDAC_DIR = '/sys/devices/system/edac/mc/mc0';
+
+function read_str(path) {
+	let v = readfile(path);
+	return v != null ? trim(v) : null;
+}
+
+function read_int(path) {
+	let v = read_str(path);
+	if (v == null || !match(v, /^-?[0-9]+$/))
+		return null;
+	return int(v);
+}
+
+function shellquote(s) {
+	return `'${replace(s ?? '', "'", "'\\''")}'`;
+}
+
+function run_cmd(cmd) {
+	let fd = popen(cmd);
+	if (!fd)
+		return '';
+	let out = fd.read('all') ?? '';
+	fd.close();
+	return out;
+}
+
+function exe_basename(path) {
+	if (!path) return '';
+	let parts = split(path, '/');
+	return parts[length(parts) - 1] ?? '';
+}
+
+function proc_running(procs, names) {
+	for (let p in procs) {
+		let args = split(trim(p.COMMAND ?? ''), /\s+/);
+		if (!length(args)) continue;
+		let exe = exe_basename(args[0]);
+		if ((exe == 'sh' || exe == 'ash' || exe == 'bash') && length(args) > 1 && substr(args[1], 0, 1) != '-')
+			exe = exe_basename(args[1]);
+		for (let name in names) {
+			if (exe == name)
+				return true;
+		}
+	}
+	return false;
+}
+
+function get_ipv4_map() {
+	let map = {};
+	let out = run_cmd('ip -4 -o addr show 2>/dev/null');
+	for (let line in split(out, '\n')) {
+		let m = match(line, /^[0-9]+:\s+(\S+)\s+inet\s+(\S+)/);
+		if (m) {
+			let ifname = m[1];
+			map[ifname] ??= [];
+			push(map[ifname], m[2]);
+		}
+	}
+	return map;
+}
+
+function get_cpld_regs() {
+	let raw = read_str(`${CPLD_DIR}/regs`);
+	let regs = {};
+	if (raw) {
+		for (let tok in split(raw, /\s+/)) {
+			let kv = split(tok, '=', 2);
+			if (length(kv) == 2)
+				regs[kv[0]] = kv[1];
+		}
+	}
+	return {
+		led_ctrl0: read_str(`${CPLD_DIR}/led_ctrl0`),
+		led_ctrl1: read_str(`${CPLD_DIR}/led_ctrl1`),
+		regs
+	};
+}
+
+function get_leds() {
+	let list = [];
+	let entries = lsdir(LED_DIR) ?? [];
+	sort(entries);
+	for (let name in entries) {
+		if (!match(name, /^pa200:/))
+			continue;
+		let trig_raw = read_str(`${LED_DIR}/${name}/trigger`) ?? '';
+		let active_trig = 'none';
+		let triggers = [];
+		for (let tok in split(trig_raw, /\s+/)) {
+			if (!length(tok)) continue;
+			let m = match(tok, /^\[(.+)\]$/);
+			if (m) {
+				active_trig = m[1];
+				push(triggers, m[1]);
+			} else {
+				push(triggers, tok);
+			}
+		}
+		push(list, {
+			name,
+			short_name: replace(name, /^pa200:/, ''),
+			brightness: read_int(`${LED_DIR}/${name}/brightness`) ?? 0,
+			trigger: active_trig,
+			triggers
+		});
+	}
+	return list;
+}
+
+function get_dimms() {
+	let dimms = [];
+	let entries = lsdir('/sys/class/hwmon') ?? [];
+	sort(entries);
+	let idx = 0;
+	for (let h in entries) {
+		if (!match(h, /^hwmon[0-9]+$/))
+			continue;
+		let name = read_str(`/sys/class/hwmon/${h}/name`);
+		if (name != 'jc42')
+			continue;
+		push(dimms, {
+			label: `DIMM${idx}`,
+			hwmon: h,
+			temp_mc: read_int(`/sys/class/hwmon/${h}/temp1_input`)
+		});
+		idx++;
+	}
+	return dimms;
+}
+
+const VOLTAGE_RAILS = [
+	{ key: 'in0_input', label: 'Vcore (CN6320)', nominal: '1.00 V' },
+	{ key: 'in1_input', label: 'DDR3 VDDQ', nominal: '1.50 V' },
+	{ key: 'in2_input', label: '+3.0V / Aux', nominal: '3.00 V' },
+	{ key: 'in3_input', label: 'AVCC +3.0V', nominal: '3.00 V' },
+	{ key: 'in4_input', label: '+3.3V Main', nominal: '3.30 V' },
+	{ key: 'in5_input', label: '+2.5V Rail', nominal: '2.50 V' },
+	{ key: 'in6_input', label: '+5.0V Main', nominal: '5.00 V' },
+	{ key: 'in7_input', label: '+5.0V Standby', nominal: '5.00 V' }
+];
+
+const MANAGED_SERVICES = [
+	{ id: 'pa200-fancontrol', name: 'PA-200 Fan Control', category: 'Hardware & Cooling', procs: ['pa200-fancontrol'], uci: ['pa200_fan', 'main', 'enabled'], luci_path: 'admin/pa200/cooling' },
+	{ id: 'collectd', name: 'Collectd Telemetry', category: 'Hardware & Cooling', procs: ['collectd'], luci_path: 'admin/statistics/graphs' },
+
+	{ id: 'firewall', name: 'Firewall4 (nftables)', category: 'Routing & QoS', proc_less_uci: null, always_active_if_nft: true, luci_path: 'admin/network/firewall/zones' },
+	{ id: 'mwan3', name: 'MWAN3 Multi-WAN', category: 'Routing & QoS', procs: ['mwan3track', 'mwan3rtmon'], luci_path: 'admin/status/mwan3/overview' },
+	{ id: 'pbr', name: 'Policy-Based Routing', category: 'Routing & QoS', uci: ['pbr', 'config', 'enabled'], uci_state: true, luci_path: 'admin/services/pbr' },
+	{ id: 'frr', name: 'FRR (BGP / OSPF / Zebra)', category: 'Routing & QoS', procs: ['zebra'], luci_path: null },
+	{ id: 'sqm', name: 'SQM / CAKE QoS', category: 'Routing & QoS', uci_any_enabled: ['sqm', 'queue'], luci_path: 'admin/network/sqm' },
+
+	{ id: 'snort', name: 'Snort 3 IDS / IPS', category: 'Threat Prevention & DNS', procs: ['snort'], uci: ['snort', 'snort', 'enabled'], luci_path: 'admin/pa200/ngfw' },
+	{ id: 'crowdsec', name: 'CrowdSec LAPI Engine', category: 'Threat Prevention & DNS', procs: ['crowdsec'], luci_path: 'admin/pa200/ngfw' },
+	{ id: 'crowdsec-firewall-bouncer', name: 'CrowdSec FW Bouncer', category: 'Threat Prevention & DNS', procs: ['crowdsec-firewall-bouncer'], luci_path: 'admin/network/firewall/crowdsec-firewall-bouncer' },
+	{ id: 'netifyd', name: 'Netifyd L7 DPI', category: 'Threat Prevention & DNS', procs: ['netifyd'], luci_path: 'admin/pa200/ngfw' },
+	{ id: 'addrwatch', name: 'addrwatch Anti-ARP Spoof', category: 'Threat Prevention & DNS', procs: ['addrwatch'], uci_any_enabled: ['addrwatch', 'addrwatch'], luci_path: 'admin/pa200/ngfw' },
+	{ id: 'banip', name: 'banIP Threat Blocklist', category: 'Threat Prevention & DNS', uci: ['banip', 'global', 'ban_enabled'], uci_state: true, luci_path: 'admin/services/banip/overview' },
+	{ id: 'adblock', name: 'Adblock DNS Sinkhole', category: 'Threat Prevention & DNS', uci: ['adblock', 'global', 'adb_enabled'], uci_state: true, luci_path: 'admin/services/adblock/overview' },
+	{ id: 'https-dns-proxy', name: 'HTTPS DNS Proxy (DoH)', category: 'Threat Prevention & DNS', procs: ['https-dns-proxy'], luci_path: 'admin/services/https-dns-proxy' },
+	{ id: 'unbound', name: 'Unbound Recursive DNSSEC', category: 'Threat Prevention & DNS', procs: ['unbound'], uci: ['unbound', 'ub_main', 'enabled'], luci_path: 'admin/services/unbound' },
+
+	{ id: 'swanctl', name: 'strongSwan IPsec IKEv2', category: 'VPN & Edge Proxy', procs: ['charon'], luci_path: 'admin/status/strongswan' },
+	{ id: 'openvpn', name: 'OpenVPN Server/Client', category: 'VPN & Edge Proxy', procs: ['openvpn'], luci_path: 'admin/vpn/openvpn' },
+	{ id: 'tailscale', name: 'Tailscale Mesh VPN', category: 'VPN & Edge Proxy', procs: ['tailscaled'], luci_path: null },
+	{ id: 'haproxy', name: 'HAProxy 3.0 Load Balancer', category: 'VPN & Edge Proxy', procs: ['haproxy'], luci_path: 'admin/pa200/lb' },
+	{ id: 'keepalived', name: 'Keepalived HA (VRRP)', category: 'VPN & Edge Proxy', procs: ['keepalived'], luci_path: 'admin/services/keepalived/globals' },
+	{ id: 'acme', name: 'ACME Let\'s Encrypt TLS', category: 'VPN & Edge Proxy', uci_any_enabled: ['acme', 'cert'], luci_path: 'admin/services/acme' },
+
+	{ id: 'nlbwmon', name: 'nlbwmon Bandwidth Monitor', category: 'Telemetry & NOC', procs: ['nlbwmon'], luci_path: 'admin/services/nlbw/display' },
+	{ id: 'vnstat', name: 'vnStat2 Traffic DB', category: 'Telemetry & NOC', procs: ['vnstatd'], luci_path: 'admin/status/vnstat2/graphs' },
+	{ id: 'rsyslog', name: 'rsyslog SIEM Forwarder', category: 'Telemetry & NOC', procs: ['rsyslogd'], luci_path: null },
+	{ id: 'softflowd', name: 'softflowd NetFlow/IPFIX', category: 'Telemetry & NOC', procs: ['softflowd'], luci_path: null },
+	{ id: 'snmpd', name: 'SNMPv3 Agent (NOC)', category: 'Telemetry & NOC', procs: ['snmpd'], luci_path: 'admin/services/snmpd' },
+	{ id: 'watchcat', name: 'Watchcat Watchdog', category: 'Telemetry & NOC', procs: ['watchcat'], luci_path: 'admin/services/watchcat' }
+];
+
+const UCI_GATED_SERVICES = {
+	'pa200-fancontrol': ['pa200_fan', 'main', 'enabled'],
+	'snort': ['snort', 'snort', 'enabled'],
+	'banip': ['banip', 'global', 'ban_enabled'],
+	'adblock': ['adblock', 'global', 'adb_enabled'],
+	'pbr': ['pbr', 'config', 'enabled'],
+	'unbound': ['unbound', 'ub_main', 'enabled']
+};
+
+const VALID_ACTIONS = { start: 1, stop: 1, restart: 1, enable: 1, disable: 1 };
+
+const methods = {
+	getHardwareStatus: {
+		call: function() {
+			const u = uname();
+			const vfs = statvfs('/') ?? {};
+			const uci = cursor();
+			uci.load('pa200_fan');
+			const fan_cfg = uci.get_all('pa200_fan', 'main') ?? {};
+
+			// Uptime & load
+			const up_raw = read_str('/proc/uptime') ?? '0 0';
+			const uptime_sec = int(split(up_raw, /\s+/)[0] ?? 0);
+			const load_raw = split(read_str('/proc/loadavg') ?? '0 0 0', /\s+/);
+
+			// Memory
+			const meminfo = read_str('/proc/meminfo') ?? '';
+			const mem = {};
+			for (let line in split(meminfo, '\n')) {
+				let m = match(line, /^(\w+):\s+([0-9]+)\s+kB/);
+				if (m)
+					mem[m[1]] = int(m[2]);
+			}
+
+			// Rootfs stats
+			const bsize = vfs.bsize ?? 4096;
+			const total_kb = int(((vfs.blocks ?? 0) * bsize) / 1024);
+			const avail_kb = int(((vfs.bavail ?? 0) * bsize) / 1024);
+			const free_kb = int(((vfs.bfree ?? 0) * bsize) / 1024);
+			const used_kb = total_kb > free_kb ? total_kb - free_kb : 0;
+
+			// Wi-Fi phy0
+			let wifi_dev = null;
+			if (access('/sys/class/ieee80211/phy0')) {
+				let link = readlink('/sys/class/ieee80211/phy0/device') ?? '';
+				let parts = split(link, '/');
+				wifi_dev = length(parts) ? parts[length(parts) - 1] : 'PCIe Port 0';
+			}
+
+			// Voltages
+			const voltages = [];
+			for (let rail in VOLTAGE_RAILS) {
+				let mv = read_int(`${HWMON_W83792}/${rail.key}`);
+				if (mv != null) {
+					push(voltages, {
+						id: rail.key,
+						label: rail.label,
+						nominal: rail.nominal,
+						mv
+					});
+				}
+			}
+
+			// Ports
+			const ip_map = get_ipv4_map();
+			const port_defs = [
+				{ iface: 'mgmt0', label: 'MGMT', role: 'LAN (10/100)' },
+				{ iface: 'lan0', label: 'Port 1 (lan0)', role: 'WAN (GbE)' },
+				{ iface: 'lan1', label: 'Port 2 (lan1)', role: 'LAN (GbE)' },
+				{ iface: 'lan2', label: 'Port 3 (lan2)', role: 'LAN (GbE)' },
+				{ iface: 'lan3', label: 'Port 4 (lan3)', role: 'LAN (GbE)' },
+				{ iface: 'br-lan', label: 'br-lan', role: 'LAN Bridge' }
+			];
+			const ports = [];
+			for (let pd in port_defs) {
+				if (!access(`/sys/class/net/${pd.iface}`))
+					continue;
+				let spd = read_int(`/sys/class/net/${pd.iface}/speed`);
+				push(ports, {
+					iface: pd.iface,
+					label: pd.label,
+					role: pd.role,
+					operstate: read_str(`/sys/class/net/${pd.iface}/operstate`) ?? 'unknown',
+					speed: (spd != null && spd > 0) ? spd : null,
+					duplex: read_str(`/sys/class/net/${pd.iface}/duplex`),
+					mac: read_str(`/sys/class/net/${pd.iface}/address`),
+					ipv4: ip_map[pd.iface] ?? []
+				});
+			}
+
+			return {
+				system: {
+					model: read_str('/proc/device-tree/model') ?? 'Palo Alto Networks PA-200',
+					hostname: u.nodename ?? 'OpenWrt',
+					kernel: u.release ?? '',
+					arch: u.machine ?? 'mips64',
+					cpu_online: read_str('/sys/devices/system/cpu/online') ?? '0-1',
+					uptime_sec,
+					load: [load_raw[0] ?? '0.00', load_raw[1] ?? '0.00', load_raw[2] ?? '0.00'],
+					rtc_date: read_str('/sys/class/rtc/rtc0/date'),
+					rtc_time: read_str('/sys/class/rtc/rtc0/time'),
+					root_total_kb: total_kb,
+					root_used_kb: used_kb,
+					root_avail_kb: avail_kb,
+					wifi_phy0: wifi_dev
+				},
+				memory: {
+					total_kb: mem.MemTotal ?? 0,
+					avail_kb: mem.MemAvailable ?? 0,
+					free_kb: mem.MemFree ?? 0,
+					cached_kb: mem.Cached ?? 0,
+					edac_ce: read_int(`${EDAC_DIR}/ce_count`),
+					edac_ue: read_int(`${EDAC_DIR}/ue_count`),
+					edac_size_mb: read_int(`${EDAC_DIR}/size_mb`)
+				},
+				thermals: {
+					cpu_mc: read_int(`${HWMON_W83792}/temp1_input`),
+					dimms: get_dimms(),
+					thresholds: {
+						temp_low: int(fan_cfg.temp_low ?? 53),
+						temp_warm: int(fan_cfg.temp_warm ?? 57),
+						temp_med: int(fan_cfg.temp_med ?? 61),
+						temp_high: int(fan_cfg.temp_high ?? 65),
+						temp_crit: int(fan_cfg.temp_crit ?? 69),
+						dimm_offset: int(fan_cfg.dimm_offset ?? 6)
+					}
+				},
+				fans: {
+					fan2: {
+						rpm: read_int(`${HWMON_W83792}/fan2_input`),
+						pwm: read_int(`${HWMON_W83792}/pwm2`),
+						pwm_mode: read_int(`${HWMON_W83792}/pwm2_mode`),
+						mode: fan_cfg.mode ?? 'auto',
+						enabled: (fan_cfg.enabled ?? '1') == '1'
+					},
+					fan1: {
+						rpm: read_int(`${HWMON_W83792}/fan1_input`),
+						pwm: read_int(`${HWMON_W83792}/pwm1`),
+						pwm_mode: read_int(`${HWMON_W83792}/pwm1_mode`),
+						fan1_mode: fan_cfg.fan1_mode ?? 'auto',
+						fan1_on_temp: int(fan_cfg.fan1_on_temp ?? 55)
+					}
+				},
+				voltages,
+				leds: get_leds(),
+				cpld: get_cpld_regs(),
+				ports
+			};
+		}
+	},
+
+	getServicesStatus: {
+		call: function() {
+			const procs = process_list();
+			const uci = cursor();
+			const ct_count = read_int('/proc/sys/net/netfilter/nf_conntrack_count') ?? 0;
+			const ct_max = read_int('/proc/sys/net/netfilter/nf_conntrack_max') ?? 0;
+
+			const services = [];
+			for (let svc in MANAGED_SERVICES) {
+				const init_path = `/etc/init.d/${svc.id}`;
+				const installed = access(init_path, 'x');
+				const enabled = installed ? init_enabled(svc.id) : false;
+
+				let running = false;
+				let uci_enabled = null;
+
+				if (svc.uci) {
+					uci.load(svc.uci[0]);
+					uci_enabled = (uci.get(svc.uci[0], svc.uci[1], svc.uci[2]) == '1');
+				} else if (svc.uci_any_enabled) {
+					uci.load(svc.uci_any_enabled[0]);
+					uci.foreach(svc.uci_any_enabled[0], svc.uci_any_enabled[1], (s) => {
+						if (s.enabled == '1')
+							uci_enabled = true;
+					});
+					uci_enabled ??= false;
+				}
+
+				if (svc.always_active_if_nft) {
+					running = access('/usr/sbin/nft') ? true : false;
+				} else if (svc.uci_state) {
+					running = (uci_enabled == true);
+				} else if (svc.procs) {
+					running = proc_running(procs, svc.procs);
+				} else if (uci_enabled != null) {
+					running = uci_enabled;
+				}
+
+				push(services, {
+					id: svc.id,
+					name: svc.name,
+					category: svc.category,
+					installed,
+					enabled,
+					running,
+					uci_enabled,
+					uci_state: svc.uci_state ?? false,
+					luci_path: svc.luci_path
+				});
+			}
+
+			return {
+				conntrack: { count: ct_count, max: ct_max },
+				services
+			};
+		}
+	},
+
+	setServiceAction: {
+		args: { service: 'snort', action: 'start' },
+		call: function(req) {
+			const svc = req.args?.service;
+			const action = req.args?.action;
+
+			let valid_svc = false;
+			for (let s in MANAGED_SERVICES) {
+				if (s.id == svc) {
+					valid_svc = true;
+					break;
+				}
+			}
+			if (!valid_svc || !VALID_ACTIONS[action])
+				return { ok: false, error: 'Invalid service or action' };
+
+			if (!access(`/etc/init.d/${svc}`, 'x'))
+				return { ok: false, error: `Service ${svc} is not installed` };
+
+			const gate = UCI_GATED_SERVICES[svc];
+			if (gate) {
+				const uci = cursor();
+				uci.load(gate[0]);
+				if (action == 'start' || action == 'enable' || action == 'restart') {
+					uci.set(gate[0], gate[1], gate[2], '1');
+					uci.commit(gate[0]);
+				} else if (action == 'stop' || action == 'disable') {
+					uci.set(gate[0], gate[1], gate[2], '0');
+					uci.commit(gate[0]);
+				}
+			} else if (svc == 'addrwatch') {
+				const uci = cursor();
+				uci.load('addrwatch');
+				uci.foreach('addrwatch', 'addrwatch', (s) => {
+					if (action == 'start' || action == 'enable' || action == 'restart') {
+						uci.set('addrwatch', s['.name'], 'enabled', '1');
+						if (access('/usr/sbin/addrwatch_syslog', 'x') && s.syslog == null)
+							uci.set('addrwatch', s['.name'], 'syslog', '1');
+					} else if (action == 'stop' || action == 'disable') {
+						uci.set('addrwatch', s['.name'], 'enabled', '0');
+					}
+				});
+				uci.commit('addrwatch');
+			}
+
+			const rc = init_action(svc, action);
+			return { ok: (rc == true || rc == 0), service: svc, action };
+		}
+	},
+
+	setLed: {
+		args: { led: 'pa200:green:ha', brightness: 1, trigger: 'none' },
+		call: function(req) {
+			const led = req.args?.led ?? '';
+			if (!match(led, /^pa200:(green|amber|red):(power|status|fan|temp|alarm|ha)$/))
+				return { ok: false, error: 'Invalid LED name' };
+
+			const base = `${LED_DIR}/${led}`;
+			if (!access(base))
+				return { ok: false, error: 'LED sysfs entry not found' };
+
+			if (req.args?.trigger != null) {
+				const trig = '' + req.args.trigger;
+				if (!match(trig, /^[a-z0-9_-]+$/))
+					return { ok: false, error: 'Invalid trigger' };
+				writefile(`${base}/trigger`, trig);
+			}
+
+			if (req.args?.brightness != null) {
+				const b = int(req.args.brightness) ? '1' : '0';
+				writefile(`${base}/brightness`, b);
+			}
+
+			return {
+				ok: true,
+				led,
+				brightness: read_int(`${base}/brightness`) ?? 0
+			};
+		}
+	},
+
+	identifyAppliance: {
+		args: { duration: 6 },
+		call: function(req) {
+			let dur = int(req.args?.duration ?? 6);
+			if (dur < 2) dur = 2;
+			if (dur > 15) dur = 15;
+
+			const led_path = `${LED_DIR}/pa200:amber:ha`;
+			if (!access(led_path))
+				return { ok: false, error: 'HA LED not available' };
+
+			const prev_b = read_int(`${led_path}/brightness`) ?? 0;
+			run_cmd(`( echo timer > ${shellquote(led_path + '/trigger')} 2>/dev/null; echo 200 > ${shellquote(led_path + '/delay_on')} 2>/dev/null; echo 200 > ${shellquote(led_path + '/delay_off')} 2>/dev/null; sleep ${dur}; echo none > ${shellquote(led_path + '/trigger')} 2>/dev/null; echo ${prev_b} > ${shellquote(led_path + '/brightness')} 2>/dev/null ) >/dev/null 2>&1 &`);
+
+			return { ok: true, duration: dur };
+		}
+	},
+
+	getNgfwTelemetry: {
+		call: function() {
+			const procs = process_list();
+			const uci = cursor();
+
+			// 1. Netifyd L7 DPI
+			const netify_running = proc_running(procs, ['netifyd']);
+			let netify_status = null;
+			const netify_raw = readfile('/var/run/netifyd/status.json');
+			if (netify_raw) {
+				try {
+					netify_status = json(netify_raw);
+				} catch (e) {
+					netify_status = null;
+				}
+			}
+
+			// 2. Snort 3
+			const snort_running = proc_running(procs, ['snort']);
+			uci.load('snort');
+			const snort_cfg = uci.get_all('snort', 'snort') ?? {};
+			const snort_nfq = uci.get_all('snort', 'nfq') ?? {};
+			let snort_alerts = [];
+			for (let p in ['/var/log/alert_fast.txt', '/var/log/snort/alert_fast.txt']) {
+				if (access(p)) {
+					let tail_out = run_cmd(`tail -n 20 ${shellquote(p)} 2>/dev/null`);
+					for (let l in split(trim(tail_out), '\n')) {
+						if (length(l)) push(snort_alerts, l);
+					}
+					break;
+				}
+			}
+			if (!length(snort_alerts)) {
+				let lr = run_cmd('logread -e snort 2>/dev/null | tail -n 15');
+				for (let l in split(trim(lr), '\n')) {
+					if (length(l)) push(snort_alerts, l);
+				}
+			}
+
+			// 3. CrowdSec (non-blocking: only query cscli if crowdsec daemon is running)
+			const cs_running = proc_running(procs, ['crowdsec']);
+			const cs_bouncer_running = proc_running(procs, ['crowdsec-firewall-bouncer']);
+			uci.load('crowdsec-firewall-bouncer');
+			const cs_bouncer_cfg = uci.get_all('crowdsec-firewall-bouncer', 'global') ?? {};
+			let cs_decisions = [];
+			let cs_bouncers = [];
+			let cs_collections = [];
+			if (cs_running && access('/usr/bin/cscli', 'x')) {
+				try {
+					let d_raw = run_cmd('cscli decisions list -o json 2>/dev/null');
+					if (length(trim(d_raw))) cs_decisions = json(d_raw) ?? [];
+				} catch (e) {}
+				try {
+					let b_raw = run_cmd('cscli bouncers list -o json 2>/dev/null');
+					if (length(trim(b_raw))) cs_bouncers = json(b_raw) ?? [];
+				} catch (e) {}
+				try {
+					let c_raw = run_cmd('cscli collections list -o json 2>/dev/null');
+					if (length(trim(c_raw))) cs_collections = json(c_raw)?.collections ?? [];
+				} catch (e) {}
+			}
+
+			// 4. addrwatch & ARP neighbors
+			const addrwatch_running = proc_running(procs, ['addrwatch']);
+			uci.load('addrwatch');
+			let addrwatch_iface = 'lan';
+			uci.foreach('addrwatch', 'addrwatch', (s) => {
+				if (s.interface) addrwatch_iface = s.interface;
+			});
+			const addrwatch_logs = [];
+			let aw_lr = run_cmd('logread -e addrwatch 2>/dev/null | tail -n 20');
+			for (let l in split(trim(aw_lr), '\n')) {
+				if (length(l)) push(addrwatch_logs, l);
+			}
+
+			const neighbors = [];
+			let neigh_raw = run_cmd('ip -4 neigh show 2>/dev/null | head -n 64');
+			for (let line in split(trim(neigh_raw), '\n')) {
+				let m = match(line, /^(\S+)\s+dev\s+(\S+)\s+lladdr\s+(\S+)\s+(.+)$/);
+				if (m) {
+					push(neighbors, {
+						ip: m[1],
+						dev: m[2],
+						mac: m[3],
+						state: trim(m[4])
+					});
+				}
+			}
+
+			// 5. FRR & strongSwan
+			const zebra_running = proc_running(procs, ['zebra']);
+			const bgpd_running = proc_running(procs, ['bgpd']);
+			const ospfd_running = proc_running(procs, ['ospfd']);
+			let frr_summary = null;
+			if (zebra_running && access('/usr/bin/vtysh', 'x')) {
+				frr_summary = trim(run_cmd('vtysh -c "show ip route summary" 2>/dev/null'));
+			}
+
+			const charon_running = proc_running(procs, ['charon']);
+			let swan_sas = null;
+			if (charon_running && access('/usr/sbin/swanctl', 'x')) {
+				swan_sas = trim(run_cmd('swanctl --list-sas 2>/dev/null'));
+			}
+
+			return {
+				netifyd: {
+					running: netify_running,
+					status: netify_status
+				},
+				snort: {
+					running: snort_running,
+					enabled: snort_cfg.enabled == '1',
+					mode: snort_cfg.mode ?? 'ids',
+					method: snort_cfg.method ?? 'pcap',
+					iface: snort_cfg.interface ?? 'eth0',
+					home_net: snort_cfg.home_net ?? '192.168.1.0/24',
+					nfq_queues: snort_nfq.queue_count ?? '4',
+					alerts: snort_alerts
+				},
+				crowdsec: {
+					running: cs_running,
+					bouncer_running: cs_bouncer_running,
+					bouncer_enabled: cs_bouncer_cfg.enabled == '1',
+					decisions: cs_decisions,
+					bouncers: cs_bouncers,
+					collections: cs_collections
+				},
+				addrwatch: {
+					running: addrwatch_running,
+					iface: addrwatch_iface,
+					logs: addrwatch_logs,
+					neighbors
+				},
+				routing_vpn: {
+					zebra_running,
+					bgpd_running,
+					ospfd_running,
+					frr_summary,
+					charon_running,
+					swan_sas
+				}
+			};
+		}
+	},
+
+	runArpScan: {
+		args: { iface: 'br-lan' },
+		call: function(req) {
+			const iface = req.args?.iface ?? 'br-lan';
+			if (!match(iface, /^(br-lan|lan[0-3]|mgmt0)$/))
+				return { ok: false, error: 'Invalid interface' };
+
+			if (!access('/usr/bin/arp-scan', 'x') && !access('/usr/sbin/arp-scan', 'x'))
+				return { ok: false, error: 'arp-scan is not installed' };
+
+			const out = run_cmd(`arp-scan -I ${shellquote(iface)} -l -r 1 2>&1`);
+			const hosts = [];
+			let summary = '';
+			for (let line in split(out, '\n')) {
+				let m = match(line, /^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\t([0-9a-fA-F:]+)\t(.*)$/);
+				if (m) {
+					push(hosts, {
+						ip: m[1],
+						mac: m[2],
+						vendor: trim(m[3]) || 'Unknown'
+					});
+				} else if (index(line, 'Ending arp-scan') >= 0) {
+					summary = trim(line);
+				}
+			}
+			return { ok: true, iface, hosts, summary };
+		}
+	},
+
+	getLoadBalancerStatus: {
+		call: function() {
+			const procs = process_list();
+			const uci = cursor();
+
+			// 1. Multi-WAN (mwan3 + network)
+			const mwan_running = proc_running(procs, ['mwan3track', 'mwan3rtmon']);
+			let mwan_ubus = null;
+			try {
+				mwan_ubus = ubus.call('mwan3', 'status', {});
+			} catch (e) {
+				mwan_ubus = null;
+			}
+
+			uci.load('mwan3');
+			const def_rule = uci.get_all('mwan3', 'default_rule_v4') ?? {};
+			const https_rule = uci.get_all('mwan3', 'https') ?? {};
+			const wan_m1 = uci.get_all('mwan3', 'wan_m1_w3') ?? {};
+			const wanb_m1 = uci.get_all('mwan3', 'wanb_m1_w3') ?? {};
+			const mwan_wan_cfg = uci.get_all('mwan3', 'wan') ?? {};
+			const mwan_wanb_cfg = uci.get_all('mwan3', 'wanb') ?? {};
+
+			uci.load('network');
+			const net_wanb = uci.get_all('network', 'wanb');
+			let br_lan_ports = [];
+			uci.foreach('network', 'device', (d) => {
+				if (d.name == 'br-lan' && d.ports) {
+					br_lan_ports = type(d.ports) == 'array' ? d.ports : [d.ports];
+				}
+			});
+
+			// 2. HAProxy L4/L7 Load Balancer
+			const haproxy_running = proc_running(procs, ['haproxy']);
+			const haproxy_installed = access('/etc/init.d/haproxy', 'x');
+			const haproxy_enabled = haproxy_installed ? init_enabled('haproxy') : false;
+
+			uci.load('pa200_lb');
+			const lb_globals = uci.get_all('pa200_lb', 'main') ?? {};
+			const pools = [];
+			uci.foreach('pa200_lb', 'pool', (p) => {
+				push(pools, {
+					id: p['.name'],
+					enabled: p.enabled == '1',
+					mode: p.mode ?? 'http',
+					listen_addr: p.listen_addr ?? '0.0.0.0',
+					listen_port: p.listen_port ?? '8080',
+					balance: p.balance ?? 'roundrobin',
+					servers: type(p.server) == 'array' ? p.server : (p.server ? [p.server] : [])
+				});
+			});
+
+			let haproxy_stats = [];
+			if (haproxy_running && access('/var/run/haproxy.sock') && access('/usr/bin/socat', 'x')) {
+				const csv = run_cmd('echo "show stat" | socat - UNIX-CONNECT:/var/run/haproxy.sock 2>/dev/null');
+				let headers = null;
+				for (let line in split(csv, '\n')) {
+					line = trim(line);
+					if (!length(line)) continue;
+					if (substr(line, 0, 2) == '# ') {
+						headers = split(substr(line, 2), ',');
+						continue;
+					}
+					if (!headers) continue;
+					let cols = split(line, ',');
+					if (length(cols) < 18) continue;
+					let pxname = cols[0];
+					let svname = cols[1];
+					if (pxname == 'stats') continue;
+					push(haproxy_stats, {
+						pxname,
+						svname,
+						scur: int(cols[4] || 0),
+						smax: int(cols[5] || 0),
+						stot: int(cols[7] || 0),
+						bin: int(cols[8] || 0),
+						bout: int(cols[9] || 0),
+						status: cols[17] || '-',
+						weight: int(cols[18] || 0),
+						chkfail: int(cols[21] || 0),
+						downtime: int(cols[24] || 0)
+					});
+				}
+			}
+
+			return {
+				mwan3: {
+					running: mwan_running,
+					status: mwan_ubus,
+					policy: def_rule.use_policy ?? 'balanced',
+					https_sticky: https_rule.sticky == '1',
+					wan_enabled: mwan_wan_cfg.enabled == '1',
+					wanb_enabled: mwan_wanb_cfg.enabled == '1',
+					wan_weight: int(wan_m1.weight ?? 3),
+					wanb_weight: int(wanb_m1.weight ?? 3),
+					wanb_device: net_wanb?.device ?? null,
+					br_lan_ports
+				},
+				haproxy: {
+					installed: haproxy_installed,
+					running: haproxy_running,
+					enabled: haproxy_enabled,
+					uci_enabled: lb_globals.enabled == '1',
+					stats_enabled: lb_globals.stats_enabled == '1',
+					stats_port: lb_globals.stats_port ?? '8404',
+					cfg_exists: access('/etc/haproxy.cfg'),
+					pools,
+					stats: haproxy_stats
+				}
+			};
+		}
+	},
+
+	setMwanPolicy: {
+		args: { policy: 'balanced', wan_weight: 3, wanb_weight: 3 },
+		call: function(req) {
+			const valid_policies = { balanced: 1, wan_wanb: 1, wanb_wan: 1, wan_only: 1, wanb_only: 1 };
+			const policy = req.args?.policy ?? 'balanced';
+			if (!valid_policies[policy])
+				return { ok: false, error: 'Invalid mwan3 policy' };
+
+			let w1 = int(req.args?.wan_weight ?? 3);
+			let w2 = int(req.args?.wanb_weight ?? 3);
+			if (w1 < 1) w1 = 1; if (w1 > 100) w1 = 100;
+			if (w2 < 1) w2 = 1; if (w2 > 100) w2 = 100;
+
+			const uci = cursor();
+			uci.load('mwan3');
+			uci.set('mwan3', 'default_rule_v4', 'use_policy', policy);
+			uci.set('mwan3', 'https', 'use_policy', policy);
+			uci.set('mwan3', 'wan_m1_w3', 'weight', '' + w1);
+			uci.set('mwan3', 'wan_m2_w3', 'weight', '' + w1);
+			uci.set('mwan3', 'wanb_m1_w3', 'weight', '' + w2);
+			uci.set('mwan3', 'wanb_m1_w2', 'weight', '' + w2);
+			uci.set('mwan3', 'wanb_m2_w2', 'weight', '' + w2);
+			uci.commit('mwan3');
+
+			const rc = init_action('mwan3', 'restart');
+			return { ok: (rc == true || rc == 0), policy, wan_weight: w1, wanb_weight: w2 };
+		}
+	},
+
+	configureWan2: {
+		args: { action: 'enable', port: 'lan1', policy: 'balanced' },
+		call: function(req) {
+			const action = req.args?.action ?? 'enable';
+			const port = req.args?.port ?? 'lan1';
+			const policy = req.args?.policy ?? 'balanced';
+			const valid_policies = { balanced: 1, wan_wanb: 1, wanb_wan: 1 };
+
+			if (action != 'enable' && action != 'disable')
+				return { ok: false, error: 'Invalid action' };
+
+			const uci = cursor();
+			uci.load('network');
+			uci.load('firewall');
+			uci.load('mwan3');
+
+			let br_sec = null;
+			let br_ports = [];
+			uci.foreach('network', 'device', (d) => {
+				if (d.name == 'br-lan') {
+					br_sec = d['.name'];
+					br_ports = type(d.ports) == 'array' ? [...d.ports] : (d.ports ? [d.ports] : []);
+				}
+			});
+
+			let fw_wan_sec = null;
+			let fw_wan_nets = [];
+			uci.foreach('firewall', 'zone', (z) => {
+				if (z.name == 'wan') {
+					fw_wan_sec = z['.name'];
+					fw_wan_nets = type(z.network) == 'array' ? [...z.network] : (z.network ? [z.network] : []);
+				}
+			});
+
+			if (action == 'enable') {
+				if (!match(port, /^(lan[1-3]|eth[0-9]+|usb[0-9]+|lan0\.[0-9]+)$/))
+					return { ok: false, error: 'Port must be lan1-lan3, ethX, usbX, or lan0.VLAN (mgmt0/lan0 protected)' };
+
+				const pol = valid_policies[policy] ? policy : 'balanced';
+
+				if (br_sec) {
+					const new_ports = filter(br_ports, (p) => p != port);
+					uci.set('network', br_sec, 'ports', new_ports);
+				}
+
+				if (!uci.get('network', 'wan', 'metric'))
+					uci.set('network', 'wan', 'metric', '10');
+
+				uci.set('network', 'wanb', 'interface');
+				uci.set('network', 'wanb', 'device', port);
+				uci.set('network', 'wanb', 'proto', 'dhcp');
+				uci.set('network', 'wanb', 'metric', '20');
+
+				if (fw_wan_sec && index(fw_wan_nets, 'wanb') < 0) {
+					push(fw_wan_nets, 'wanb');
+					uci.set('firewall', fw_wan_sec, 'network', fw_wan_nets);
+				}
+
+				uci.set('mwan3', 'wanb', 'enabled', '1');
+				uci.set('mwan3', 'default_rule_v4', 'use_policy', pol);
+				uci.set('mwan3', 'https', 'use_policy', pol);
+			} else {
+				const old_dev = uci.get('network', 'wanb', 'device');
+				if (br_sec && old_dev && match(old_dev, /^lan[1-3]$/) && index(br_ports, old_dev) < 0) {
+					push(br_ports, old_dev);
+					uci.set('network', br_sec, 'ports', br_ports);
+				}
+				uci.delete('network', 'wanb');
+
+				if (fw_wan_sec) {
+					const new_nets = filter(fw_wan_nets, (n) => n != 'wanb');
+					uci.set('firewall', fw_wan_sec, 'network', new_nets);
+				}
+
+				uci.set('mwan3', 'wanb', 'enabled', '0');
+				uci.set('mwan3', 'default_rule_v4', 'use_policy', 'wan_only');
+				uci.set('mwan3', 'https', 'use_policy', 'wan_only');
+			}
+
+			uci.commit('network');
+			uci.commit('firewall');
+			uci.commit('mwan3');
+
+			init_action('network', 'reload');
+			init_action('firewall', 'reload');
+			init_action('mwan3', 'restart');
+
+			return { ok: true, action, port };
+		}
+	},
+
+	applyHaproxyConfig: {
+		call: function() {
+			if (!access('/usr/sbin/haproxy', 'x'))
+				return { ok: false, error: 'HAProxy binary not found' };
+
+			const uci = cursor();
+			uci.load('pa200_lb');
+			const g = uci.get_all('pa200_lb', 'main') ?? {};
+
+			const enabled = g.enabled == '1';
+			let maxconn = int(g.maxconn ?? 8192);
+			if (maxconn < 64 || maxconn > 65535) maxconn = 8192;
+
+			const stats_enabled = g.stats_enabled != '0';
+			let stats_port = int(g.stats_port ?? 8404);
+			if (stats_port < 1 || stats_port > 65535) stats_port = 8404;
+
+			const stats_user = replace(g.stats_user ?? 'admin', /[^A-Za-z0-9_.-]/g, '');
+			const stats_pass = replace(g.stats_pass ?? '', /[\r\n\t ]/g, '');
+			const stats_socket = g.stats_socket != '0';
+
+			let cfg = '# Auto-generated by PA-200 LuCI Load Balancer (pa200_lb)\n\n';
+			cfg += 'global\n';
+			cfg += `\tmaxconn ${maxconn}\n`;
+			cfg += '\tulimit-n 65535\n';
+			cfg += '\tdaemon\n';
+			cfg += '\tnosplice\n';
+			if (stats_socket)
+				cfg += '\tstats socket /var/run/haproxy.sock mode 600 level admin expose-fd listeners\n';
+			cfg += '\n';
+
+			cfg += 'defaults\n';
+			cfg += '\toption dontlognull\n';
+			cfg += '\tretries 3\n';
+			cfg += '\ttimeout connect 5000ms\n';
+			cfg += '\ttimeout client 50000ms\n';
+			cfg += '\ttimeout server 50000ms\n\n';
+
+			if (stats_enabled) {
+				cfg += 'listen stats\n';
+				cfg += `\tbind :${stats_port}\n`;
+				cfg += '\tmode http\n';
+				cfg += '\tstats enable\n';
+				cfg += '\tstats uri /stats\n';
+				cfg += '\tstats refresh 5s\n';
+				if (length(stats_user) && length(stats_pass))
+					cfg += `\tstats auth ${stats_user}:${stats_pass}\n`;
+				cfg += '\n';
+			}
+
+			let active_pools = 0;
+			const valid_bal = { roundrobin: 1, leastconn: 1, source: 1, uri: 1 };
+
+			uci.foreach('pa200_lb', 'pool', (p) => {
+				if (p.enabled != '1') return;
+
+				const pname = replace(p['.name'] ?? 'pool', /[^A-Za-z0-9_.-]/g, '_');
+				const mode = p.mode == 'tcp' ? 'tcp' : 'http';
+				const laddr = match(p.listen_addr ?? '0.0.0.0', /^[0-9A-Fa-f.:*]+$/) ? (p.listen_addr ?? '0.0.0.0') : '0.0.0.0';
+				let lport = int(p.listen_port ?? 8080);
+				if (lport < 1 || lport > 65535) lport = 8080;
+
+				let bal = valid_bal[p.balance] ? p.balance : 'roundrobin';
+				if (mode == 'tcp' && bal == 'uri') bal = 'roundrobin';
+
+				const servers = type(p.server) == 'array' ? p.server : (p.server ? [p.server] : []);
+				let srv_lines = [];
+				let idx = 1;
+				for (let raw_srv in servers) {
+					let line = trim(raw_srv ?? '');
+					if (!length(line)) continue;
+					let parts = split(line, /\s+/);
+					let sname, saddr;
+					let weight = null;
+					let maxc = null;
+
+					if (length(parts) >= 2 && match(parts[1], /^[A-Za-z0-9._-]+:[0-9]{1,5}$/)) {
+						sname = replace(parts[0], /[^A-Za-z0-9_.-]/g, '_');
+						saddr = parts[1];
+					} else if (match(parts[0], /^[A-Za-z0-9._-]+:[0-9]{1,5}$/)) {
+						sname = `srv${idx}`;
+						saddr = parts[0];
+					} else {
+						continue;
+					}
+
+					for (let k = 1; k < length(parts); k++) {
+						let wm = match(parts[k], /^weight=([0-9]+)$/);
+						if (wm) weight = int(wm[1]);
+						let mm = match(parts[k], /^maxconn=([0-9]+)$/);
+						if (mm) maxc = int(mm[1]);
+					}
+
+					let srv_line = `\tserver ${sname} ${saddr}`;
+					if (weight != null && weight >= 1 && weight <= 256)
+						srv_line += ` weight ${weight}`;
+					if (maxc != null && maxc >= 1 && maxc <= 65535)
+						srv_line += ` maxconn ${maxc}`;
+					if (mode == 'http' && p.sticky_cookie == '1')
+						srv_line += ` cookie ${sname}`;
+					if (p.health_check != '0')
+						srv_line += ' check inter 3s fall 3 rise 2';
+
+					push(srv_lines, srv_line);
+					idx++;
+				}
+
+				if (!length(srv_lines)) return;
+
+				active_pools++;
+				cfg += `listen ${pname}\n`;
+				cfg += `\tbind ${laddr == '*' ? '' : laddr}:${lport}\n`;
+				cfg += `\tmode ${mode}\n`;
+				cfg += `\tbalance ${bal}\n`;
+
+				if (mode == 'http' && p.x_forwarded_for != '0')
+					cfg += '\toption forwardfor\n';
+
+				if (mode == 'http' && p.sticky_cookie == '1')
+					cfg += '\tcookie SERVERID insert indirect nocache\n';
+
+				if (p.health_check != '0') {
+					if (mode == 'http') {
+						let hpath = match(p.httpchk_path ?? '/', /^\/[A-Za-z0-9_.\/?=&-]*$/) ? (p.httpchk_path ?? '/') : '/';
+						cfg += `\toption httpchk GET ${hpath}\n`;
+					} else {
+						cfg += '\toption tcp-check\n';
+					}
+				}
+
+				cfg += join('\n', srv_lines) + '\n\n';
+			});
+
+			const tmp_cfg = '/tmp/pa200_haproxy.cfg.tmp';
+			writefile(tmp_cfg, cfg);
+			const chk = trim(run_cmd(`/usr/sbin/haproxy -c -q -f ${shellquote(tmp_cfg)} 2>&1; echo "RC:$?"`));
+			const rc_m = match(chk, /RC:([0-9]+)$/);
+			if (!rc_m || rc_m[1] != '0') {
+				unlink(tmp_cfg);
+				return { ok: false, error: 'HAProxy config validation failed: ' + replace(chk, /\n?RC:[0-9]+$/, '') };
+			}
+
+			if (access('/etc/haproxy.cfg') && !access('/etc/haproxy.cfg.bak')) {
+				const orig = readfile('/etc/haproxy.cfg');
+				if (orig != null) writefile('/etc/haproxy.cfg.bak', orig);
+			}
+			rename(tmp_cfg, '/etc/haproxy.cfg');
+
+			if (enabled) {
+				init_action('haproxy', 'enable');
+				init_action('haproxy', 'restart');
+			} else {
+				init_action('haproxy', 'stop');
+				init_action('haproxy', 'disable');
+			}
+
+			return { ok: true, enabled, active_pools };
+		}
+	}
+};
+
+return { 'luci.pa200': methods };

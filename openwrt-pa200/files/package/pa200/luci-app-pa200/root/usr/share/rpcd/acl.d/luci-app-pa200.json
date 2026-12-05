@@ -1,0 +1,46 @@
+{
+	"luci-app-pa200": {
+		"description": "Grant access to PA-200 Hardware, Dual-Fan, CPLD LEDs, Load Balancer and NGFW/SOC telemetry",
+		"read": {
+			"ubus": {
+				"luci.pa200": [
+					"getHardwareStatus",
+					"getServicesStatus",
+					"getNgfwTelemetry",
+					"getLoadBalancerStatus",
+					"runArpScan"
+				]
+			},
+			"uci": [
+				"pa200_fan",
+				"pa200_lb",
+				"mwan3",
+				"network",
+				"firewall",
+				"snort",
+				"banip",
+				"adblock",
+				"pbr",
+				"unbound",
+				"crowdsec-firewall-bouncer",
+				"addrwatch"
+			]
+		},
+		"write": {
+			"ubus": {
+				"luci.pa200": [
+					"setServiceAction",
+					"setLed",
+					"identifyAppliance",
+					"setMwanPolicy",
+					"configureWan2",
+					"applyHaproxyConfig"
+				]
+			},
+			"uci": [
+				"pa200_fan",
+				"pa200_lb"
+			]
+		}
+	}
+}
