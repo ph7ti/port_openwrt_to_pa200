@@ -5,8 +5,8 @@
 #
 # Partition layout (2 MBR partitions — enables 5-second automatic U-Boot boot
 # WITHOUT modifying the stock 8 MiB U-Boot NOR flash):
-#   Partition 1 (/dev/sdX1): 128 MiB classic ext3 (128B inodes, no extents/64bit/metadata_csum)
-#                            Holds /boot/vmlinux.oct2-mp loaded by U-Boot from ide 2:1
+#   Partition 1 (/dev/sdX1): 512 MiB classic ext3 (128B inodes, no extents/64bit/metadata_csum)
+#                            Holds /boot/vmlinux.oct2-mp (and optional vmlinux-initramfs.elf) loaded by U-Boot from ide 2:1
 #   Partition 2 (/dev/sdX2): Remaining space (ext4)
 #                            Full writable OpenWrt root filesystem (/)
 #
@@ -203,11 +203,12 @@ done
 
 echo ""
 echo "=== [1/4] Creating MBR (DOS) partition table ==="
-# Partition 1: 128 MiB classic ext3 for U-Boot 'ext2load ide 2:1 /boot/vmlinux.oct2-mp'
+# Partition 1: 512 MiB classic ext3 for U-Boot 'ext2load ide 2:1 /boot/vmlinux.oct2-mp'
+#              (large enough to also hold optional vmlinux-initramfs.elf recovery image)
 # Partition 2: Remaining disk space as ext4 for OpenWrt rootfs (/dev/sda2)
 sfdisk --wipe always "$DEV" <<'EOF'
 label: dos
-start=2048, size=262144, type=83, bootable
+start=2048, size=1048576, type=83, bootable
 type=83
 EOF
 
@@ -224,7 +225,7 @@ PART2="${DEV}${PART_SEP}2"
 echo ""
 echo "=== [2/4] Formatting partitions ==="
 # Partition 1 MUST be classic ext3 without ext4 extents/64bit/metadata_csum (U-Boot 2012 requirement)
-mkfs.ext3 -F -b 4096 -I 128 -O ^extent,^64bit,^metadata_csum -L boot "$PART1"
+mkfs.ext3 -F -m 0 -b 4096 -I 128 -O ^extent,^64bit,^metadata_csum -L boot "$PART1"
 # Partition 2 is modern ext4 for OpenWrt root filesystem
 mkfs.ext4 -F -L openwrt "$PART2"
 
