@@ -111,7 +111,8 @@ sudo make flash DEV=/dev/sdX
 │   └── files/                      # PA-200 DTS, kernel patches (410/411/412) & base-files (fan/LEDs)
 ├── scripts/
 │   ├── build_openwrt_pa200.sh      # Reproducible build & release packaging script
-│   └── flash_pa200_ssd.sh          # Safe SATA SSD partitioning & flashing script
+│   ├── flash_pa200_ssd.sh          # Safe SATA SSD partitioning & flashing script
+│   └── configure_pa200_mgmt.sh     # Provision dedicated MGT port (mgmt0) for out-of-band LAN Web/SSH access
 ├── docs/
 │   ├── en/GUIDE.md                 # Full step-by-step tutorial (English)
 │   ├── pt/GUIA.md                  # Full step-by-step tutorial (Portuguese)
