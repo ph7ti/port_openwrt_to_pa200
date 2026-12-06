@@ -29,18 +29,23 @@ The upstream LXC image catalog (`images.linuxcontainers.org`, used by the *Downl
 
 ## 2. Host Setup: Install LXC & LuCI UI on the PA-200
 
-SSH into your PA-200 (`ssh root@192.168.1.1`) and install the LXC userspace tools, `xz`/`tar` utilities, and optional LuCI interface:
+SSH into your PA-200 (`ssh root@192.168.1.1`) and install the LXC userspace tools and optional LuCI interface in a **single line**:
+
+> [!NOTE]
+> In OpenWrt, each LXC CLI binary (`lxc-start`, `lxc-ls`, `lxc-stop`, etc.) is packaged separately — installing only `lxc` or `luci-app-lxc` does **not** install `lxc-start` or `lxc-ls`. Run the full single-line command below to ensure every command is present.
 
 ```sh
-opkg update
-opkg install lxc lxc-common lxc-create lxc-start lxc-stop lxc-attach \
-  lxc-console lxc-destroy lxc-ls lxc-info lxc-checkconfig lxc-auto \
-  luci-app-lxc tar gzip xz
+opkg update && opkg install lxc lxc-common lxc-start lxc-stop lxc-attach lxc-ls lxc-info lxc-destroy lxc-console lxc-create lxc-checkconfig lxc-auto luci-app-lxc
 ```
 
-Verify kernel container readiness:
+If you plan to extract `.tar.xz` archives (such as Gentoo stage3) directly on the PA-200, also install GNU `tar`, `gzip`, and `xz`:
 ```sh
-lxc-checkconfig
+opkg install tar gzip xz
+```
+
+Verify that the binaries and kernel container features are ready:
+```sh
+which lxc-start lxc-ls && lxc-checkconfig
 ```
 Create the container storage directory on the SATA SSD (default OpenWrt `lxc.lxcpath` is `/srv/lxc`):
 ```sh
@@ -362,7 +367,66 @@ lxc-ls -f
 
 ---
 
-## 7. Day-2 Operations, Autostart & Security Best Practices
+## 7. Day-2 Operations, Accessing Containers, Static IPs & Autostart
+
+### Accessing a Container
+- **Instant root shell from the PA-200 host (no SSH or password needed inside the container):**
+  ```sh
+  lxc-attach -n alpine1
+  ```
+  Type `exit` to return to the PA-200 host shell.
+
+- **Optional — Direct SSH access from your LAN (Alpine example):**
+  Inside the container (`lxc-attach -n alpine1`):
+  ```sh
+  apk add openssh
+  passwd
+  sed -i 's/^#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
+  rc-update add sshd default
+  rc-service sshd start
+  ```
+  Then connect directly from any PC on your LAN: `ssh root@<CONTAINER_IP>`.
+
+### Finding a Container's Current IP Address
+Run any of the following on the **PA-200**:
+```sh
+lxc-ls -f                                      # Summary table with state and IP
+lxc-info -n alpine1                            # PID, CPU, RAM, and IP address
+lxc-attach -n alpine1 -- ip -4 addr show eth0  # Query eth0 directly inside the container
+```
+*(You can also view container leases in LuCI under **Status → Overview → Active DHCP Leases**. If the IP is blank `-` in Alpine, trigger DHCP with `lxc-attach -n alpine1 -- rc-service networking restart` or `lxc-attach -n alpine1 -- udhcpc -i eth0`.)*
+
+### Assigning a Static IP Address
+
+#### Option A — Directly in `/srv/lxc/<name>/config` (Simplest, Distro-Independent)
+Append a static IPv4 address and gateway to the container config on the PA-200 (pick an IP outside your dynamic DHCP pool, e.g. `192.168.1.210/24`):
+```sh
+cat <<'EOF' >> /srv/lxc/alpine1/config
+lxc.net.0.ipv4.address = 192.168.1.210/24
+lxc.net.0.ipv4.gateway = 192.168.1.1
+EOF
+```
+Set `eth0` to `manual` inside `/srv/lxc/alpine1/rootfs/etc/network/interfaces` so a DHCP client does not overwrite the static IP:
+```sh
+cat <<'EOF' > /srv/lxc/alpine1/rootfs/etc/network/interfaces
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet manual
+EOF
+```
+Restart the container:
+```sh
+lxc-stop -n alpine1 && lxc-start -n alpine1 -d && lxc-ls -f
+```
+
+#### Option B — DHCP Static Lease in LuCI
+1. Pin a deterministic locally-administered MAC address in `/srv/lxc/<name>/config` (hex `0-9`/`a-f` only):
+   ```ini
+   lxc.net.0.hwaddr = 02:aa:20:00:01:01
+   ```
+2. Restart the container, then create a reservation in LuCI under **Network → DHCP and DNS → Static Leases** mapping that MAC to your chosen IP.
 
 ### Common LXC Management Commands
 ```sh
