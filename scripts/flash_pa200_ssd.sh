@@ -246,9 +246,19 @@ patch_elf_cmdline "$MNT_BOOT/boot/vmlinux.oct2-mp" "$KERNEL_CMDLINE"
 chmod 755 "$MNT_BOOT/boot/vmlinux.oct2-mp"
 
 if [[ -f "$INITRAMFS_ELF" ]]; then
-  cp "$INITRAMFS_ELF" "$MNT_BOOT/boot/vmlinux-initramfs.elf"
-  patch_elf_cmdline "$MNT_BOOT/boot/vmlinux-initramfs.elf" "$KERNEL_CMDLINE"
-  chmod 755 "$MNT_BOOT/boot/vmlinux-initramfs.elf"
+  INITRAMFS_BYTES="$(stat -c%s "$INITRAMFS_ELF")"
+  BOOT_AVAIL_BYTES="$(df -B1 --output=avail "$MNT_BOOT" | tail -n 1 | tr -d ' ')"
+  # Keep at least 4 MiB free on /boot; skip oversized full-suite initramfs cleanly
+  if (( INITRAMFS_BYTES + 4194304 < BOOT_AVAIL_BYTES )); then
+    cp "$INITRAMFS_ELF" "$MNT_BOOT/boot/vmlinux-initramfs.elf"
+    patch_elf_cmdline "$MNT_BOOT/boot/vmlinux-initramfs.elf" "$KERNEL_CMDLINE"
+    chmod 755 "$MNT_BOOT/boot/vmlinux-initramfs.elf"
+  else
+    INITRAMFS_MIB=$(( INITRAMFS_BYTES / 1048576 ))
+    BOOT_AVAIL_MIB=$(( BOOT_AVAIL_BYTES / 1048576 ))
+    echo "NOTE: Skipping optional vmlinux-initramfs.elf (${INITRAMFS_MIB} MiB > ${BOOT_AVAIL_MIB} MiB free on /boot)."
+    echo "      Normal PA-200 SSD boot uses /boot/vmlinux.oct2-mp + /dev/sda2 rootfs."
+  fi
 fi
 
 mount "$PART2" "$MNT_ROOT"
@@ -276,5 +286,5 @@ echo ""
 echo "SUCCESS! Safely disconnect $DEV, install it into your Palo Alto PA-200, and power it on."
 echo "  - RAM configured : $RAM_DESC"
 echo "  - Serial console : 9600 8-N-1 (no flow control)"
-echo "  - LAN / LuCI UI  : http://192.168.1.1 (connect to MGMT, lan1, lan2, or lan3)"
+echo "  - LAN / LuCI UI  : https://192.168.1.1 (connect to MGMT, lan1, lan2, or lan3)"
 echo "  - WAN (DHCP)     : lan0 (leftmost data port)"
