@@ -1,8 +1,8 @@
-# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW & LuCI Edition (v4.2)
+# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW, LuCI & LXC Edition (v5.0)
 
 > **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
 
-[![Project Version](https://img.shields.io/badge/Project-v4.2%20LuCI%20%2B%20USB%2FTFTP-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v4.2)
+[![Project Version](https://img.shields.io/badge/Project-v5.0%20LXC%20%2B%20NGFW%20%2B%20LuCI-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v5.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
 [![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)
@@ -24,6 +24,7 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
   - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
   - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
   - `lan1`, `lan2`, `lan3`: **Marvell 88E1240** (10/100/1000 SGMII) — LAN (`br-lan`, `192.168.1.1`)
+- **Native LXC Container Platform & Web Terminal v5.0 ([Details](docs/LXC_CONTAINERS.md)):** Dedicated top-level **`Containers (LXC)`** LuCI menu with 1-click native `mips64` big-endian provisioning (**OpenWrt 24.10**, **Gentoo Linux `mips3_n64-openrc`**, **Alpine 3.14**, and **Custom URL/USB** including **32-bit O32 Debian 10 Buster** unlocked via **`CONFIG_MIPS32_O32=y`**!), preinstalled full LXC CLI + GNU `tar`/`gzip`/`xz`, live lifecycle control (`Start`/`Stop`/`Freeze`/`Clone`/`Destroy`/`Exec`/Config Editor/Autostart), and LAN-only interactive **Web Terminal (`ttyd`)**.
 - **No-Disassembly TFTP + USB Installer & USB Auto-Provisioner v4.2 ([Details](docs/USB_AND_TFTP_INSTALL_V4_2.md)):** Install OpenWrt onto a sealed stock PAN-OS PA-200 **without opening the chassis** using our lightweight **`pa200-tftp-installer.elf` (~16 MiB)** + `pa200-install-from-usb` (with optional compressed stock PAN-OS SSD backup & restore!), and perform future offline/zero-touch firmware upgrades via USB from **PA-200 Appliance → USB Provisioner** or headless `AUTO_FLASH_YES` + SHA256 verification.
 - **Native LuCI Appliance Command Center v4.2 (`luci-app-pa200` + `MaterialDark` + Multilingual UI, [Details](docs/PA200_LUCI_V4.md)):** Dedicated **PA-200 Appliance** menu in LuCI (`https://192.168.1.1`) featuring an interactive front-panel CPLD LED & RJ-45 bezel visualizer, live ECC EDAC & W83792G voltage/thermal monitoring, graphical dual-fan curve control (`/etc/config/pa200_fan`), unified Start/Stop/Restart service matrix, **Unified Load Balancer** (Multi-WAN `mwan3` policy/WAN2 wizard + `HAProxy 3.0` L4/L7 pool manager & live stats), **USB Provisioner**, real-time NGFW/SOC telemetry (`Netifyd` DPI, `Snort 3`, `CrowdSec`, `addrwatch` + active `arp-scan`, `FRR`, `strongSwan`), **MaterialDark** dark theme, preinstalled LuCI languages (**English, Português BR/PT, Español, 日本語, 中文**), and XZ-compressed recovery `initramfs`.
 - **Enterprise Firewall & NGFW/SOC Suite v3.1 ([Details](docs/ENTERPRISE_FIREWALL_V3.md)):**

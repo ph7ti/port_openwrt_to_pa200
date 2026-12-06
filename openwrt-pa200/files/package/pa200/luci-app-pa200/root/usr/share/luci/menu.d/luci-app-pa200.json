@@ -62,5 +62,43 @@
 			"type": "view",
 			"path": "pa200/leds"
 		}
+	},
+
+	"admin/containers": {
+		"title": "Containers (LXC)",
+		"order": 26,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-pa200" ]
+		}
+	},
+
+	"admin/containers/list": {
+		"title": "Containers",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "pa200/lxc_list"
+		}
+	},
+
+	"admin/containers/create": {
+		"title": "Provision / Create",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "pa200/lxc_create"
+		}
+	},
+
+	"admin/containers/settings": {
+		"title": "Settings & Console",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "pa200/lxc_settings"
+		}
 	}
 }

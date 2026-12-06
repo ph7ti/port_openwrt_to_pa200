@@ -40,4 +40,9 @@ for svc in haproxy keepalived rsyslog softflowd snmpd snort crowdsec crowdsec-fi
 	[ -x "/etc/init.d/$svc" ] && "/etc/init.d/$svc" disable 2>/dev/null || true
 done
 
+# Prepare LXC storage directory and enable lxc-auto & LAN-only Web Terminal (ttyd)
+mkdir -p /srv/lxc
+[ -x /etc/init.d/lxc-auto ] && /etc/init.d/lxc-auto enable 2>/dev/null || true
+[ -x /etc/init.d/ttyd ] && /etc/init.d/ttyd enable 2>/dev/null || true
+
 exit 0

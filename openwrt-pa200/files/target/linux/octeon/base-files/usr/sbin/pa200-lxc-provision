@@ -1,0 +1,313 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 Native MIPS64 / MIPS32-O32 LXC Container Provisioner (v5.0)
+# Runs synchronously from CLI or asynchronously via LuCI (logging to /tmp/pa200-lxc-provision.log)
+
+set -eu
+
+LXC_PATH="/srv/lxc"
+LOG_FILE="/tmp/pa200-lxc-provision.log"
+STATE_FILE="/tmp/pa200-lxc-provision.state"
+LOCK_FILE="/tmp/pa200-lxc-provision.lock"
+
+NAME=""
+DISTRO="openwrt"
+CUSTOM_URL=""
+ARCH=""
+BRIDGE="br-lan"
+IP_CFG="dhcp"
+GW_CFG="192.168.1.1"
+RAM_LIMIT="512M"
+CPUS="0-1"
+AUTOSTART="0"
+START_NOW="1"
+
+usage() {
+	cat <<'EOF'
+Usage: pa200-lxc-provision --name <name> --distro <openwrt|gentoo|alpine|custom> [options]
+
+Options:
+  --name <name>         Container name (alphanumeric, -, _, .)
+  --distro <type>       openwrt | gentoo | alpine | custom
+  --url <url|path>      Rootfs tarball URL or local path (required for custom)
+  --arch <mips64|mips>  Container architecture (default: mips64; use mips for 32-bit Debian)
+  --bridge <br-lan>     Host bridge for veth eth0 (default: br-lan)
+  --ip <dhcp|CIDR>      IPv4 config: 'dhcp' or static CIDR (e.g. 192.168.1.210/24)
+  --gw <ip>             Default gateway when static IP is used (default: 192.168.1.1)
+  --ram <size>          cgroup2 memory limit (e.g. 256M, 512M, 1024M, 2048M)
+  --cpus <0-1|0|1>      CPU affinity (default: 0-1)
+  --autostart <0|1>     Auto-start on boot via lxc-auto (default: 0)
+  --start-now <0|1>     Start container immediately after provisioning (default: 1)
+EOF
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--name) shift; NAME="${1:-}" ;;
+		--distro) shift; DISTRO="${1:-}" ;;
+		--url) shift; CUSTOM_URL="${1:-}" ;;
+		--arch) shift; ARCH="${1:-}" ;;
+		--bridge) shift; BRIDGE="${1:-}" ;;
+		--ip) shift; IP_CFG="${1:-}" ;;
+		--gw) shift; GW_CFG="${1:-}" ;;
+		--ram) shift; RAM_LIMIT="${1:-}" ;;
+		--cpus) shift; CPUS="${1:-}" ;;
+		--autostart) shift; AUTOSTART="${1:-0}" ;;
+		--start-now) shift; START_NOW="${1:-1}" ;;
+		-h|--help) usage; exit 0 ;;
+		*) echo "Unknown option: $1"; exit 1 ;;
+	esac
+	shift
+done
+
+if [ -z "$NAME" ] || ! echo "$NAME" | grep -qE '^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$'; then
+	echo "ERROR: Invalid container name '$NAME'."
+	exit 1
+fi
+
+case "$DISTRO" in
+	openwrt|gentoo|alpine|custom) ;;
+	*) echo "ERROR: Invalid distro '$DISTRO'."; exit 1 ;;
+esac
+
+if [ -z "$ARCH" ]; then
+	ARCH="mips64"
+fi
+case "$ARCH" in
+	mips64|mips) ;;
+	*) echo "ERROR: Invalid arch '$ARCH'. Use mips64 or mips."; exit 1 ;;
+esac
+
+if [ -d "$LXC_PATH/$NAME" ]; then
+	echo "ERROR: Container '$NAME' already exists at $LXC_PATH/$NAME."
+	exit 1
+fi
+
+if [ -f "$LOCK_FILE" ]; then
+	OLD_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
+	if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+		echo "ERROR: Another provisioning task is already running (PID $OLD_PID)."
+		exit 1
+	fi
+fi
+
+echo "$$" > "$LOCK_FILE"
+echo "running:$NAME:$DISTRO" > "$STATE_FILE"
+
+TMP_TAR="/tmp/pa200_lxc_${NAME}_$$.tar"
+finish_fail() {
+	rm -f "$TMP_TAR" "$LOCK_FILE"
+	umount "$LXC_PATH/$NAME/rootfs/proc" 2>/dev/null || true
+	echo "error:$NAME:$DISTRO" > "$STATE_FILE"
+}
+trap 'finish_fail' ERR INT TERM
+
+log() {
+	echo "[$(date +%H:%M:%S)] $*"
+}
+
+mkdir -p "$LXC_PATH/$NAME/rootfs"
+
+log "=== Provisioning LXC Container '$NAME' (distro=$DISTRO, arch=$ARCH) ==="
+log "Network: bridge=$BRIDGE ip=$IP_CFG gw=$GW_CFG | RAM=$RAM_LIMIT | CPUs=$CPUS"
+
+download_or_copy() {
+	local src="$1"
+	local dst="$2"
+	case "$src" in
+		http://*|https://*)
+			log "Downloading: $src"
+			curl -fSL --connect-timeout 20 --retry 2 "$src" -o "$dst"
+			;;
+		*)
+			if [ ! -f "$src" ]; then
+				log "ERROR: Local rootfs file not found: $src"
+				return 1
+			fi
+			log "Copying local archive: $src"
+			cp "$src" "$dst"
+			;;
+	esac
+}
+
+ROOTFS="$LXC_PATH/$NAME/rootfs"
+
+case "$DISTRO" in
+	openwrt)
+		URL="${CUSTOM_URL:-https://downloads.openwrt.org/releases/24.10.0/targets/octeon/generic/openwrt-24.10.0-octeon-generic-rootfs.tar.gz}"
+		download_or_copy "$URL" "$TMP_TAR"
+		log "Extracting OpenWrt 24.10 rootfs..."
+		tar -xzpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
+		rm -f "$TMP_TAR"
+
+		mkdir -p "$ROOTFS/etc/config"
+		if [ "$IP_CFG" = "dhcp" ]; then
+			cat > "$ROOTFS/etc/config/network" <<'EOF'
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config interface 'lan'
+	option device 'eth0'
+	option proto 'dhcp'
+EOF
+		else
+			IP_ONLY="${IP_CFG%%/*}"
+			cat > "$ROOTFS/etc/config/network" <<EOF
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config interface 'lan'
+	option device 'eth0'
+	option proto 'static'
+	option ipaddr '${IP_ONLY}'
+	option netmask '255.255.255.0'
+	option gateway '${GW_CFG}'
+	option dns '${GW_CFG}'
+EOF
+		fi
+		;;
+
+	gentoo)
+		if [ -n "$CUSTOM_URL" ]; then
+			URL="$CUSTOM_URL"
+		else
+			BASE_URL="https://distfiles.gentoo.org/releases/mips/autobuilds/current-stage3-mips3_n64-openrc"
+			log "Querying latest Gentoo mips3_n64-openrc stage3 pointer..."
+			STAGE3="$(curl -fsSL "$BASE_URL/latest-stage3-mips3_n64-openrc.txt" | awk '/^stage3-.*\.tar\.xz/ {print $1; exit}')"
+			if [ -z "$STAGE3" ]; then
+				log "ERROR: Could not resolve latest Gentoo stage3 filename."
+				finish_fail
+				exit 1
+			fi
+			URL="${BASE_URL}/${STAGE3}"
+		fi
+		download_or_copy "$URL" "$TMP_TAR"
+		log "Extracting Gentoo stage3 (tar.xz — may take 1-2 minutes on PA-200)..."
+		tar -xpf "$TMP_TAR" -C "$ROOTFS" --xattrs-include='*.*' --numeric-owner
+		rm -f "$TMP_TAR"
+
+		cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || echo "nameserver $GW_CFG" > "$ROOTFS/etc/resolv.conf"
+		mkdir -p "$ROOTFS/etc/conf.d"
+		if [ "$IP_CFG" = "dhcp" ]; then
+			echo 'config_eth0="dhcp"' > "$ROOTFS/etc/conf.d/net"
+		else
+			cat > "$ROOTFS/etc/conf.d/net" <<EOF
+config_eth0="${IP_CFG}"
+routes_eth0="default via ${GW_CFG}"
+dns_servers_eth0="${GW_CFG}"
+EOF
+		fi
+		ln -sf net.lo "$ROOTFS/etc/init.d/net.eth0"
+		ln -sf /etc/init.d/net.eth0 "$ROOTFS/etc/runlevels/default/net.eth0"
+		rm -f "$ROOTFS/etc/runlevels/boot/hwclock" \
+		      "$ROOTFS/etc/runlevels/boot/keymaps" \
+		      "$ROOTFS/etc/runlevels/boot/termencoding"
+		;;
+
+	alpine)
+		URL="${CUSTOM_URL:-https://dl-cdn.alpinelinux.org/alpine/v3.14/releases/mips64/alpine-minirootfs-3.14.2-mips64.tar.gz}"
+		download_or_copy "$URL" "$TMP_TAR"
+		log "Extracting Alpine 3.14.2 mips64 minirootfs..."
+		tar -xzpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
+		rm -f "$TMP_TAR"
+
+		echo "nameserver ${GW_CFG}" > "$ROOTFS/etc/resolv.conf"
+		mkdir -p "$ROOTFS/etc/apk" "$ROOTFS/etc/network"
+		cat > "$ROOTFS/etc/apk/repositories" <<'EOF'
+https://dl-cdn.alpinelinux.org/alpine/v3.14/main
+https://dl-cdn.alpinelinux.org/alpine/v3.14/community
+EOF
+		if [ "$IP_CFG" = "dhcp" ]; then
+			cat > "$ROOTFS/etc/network/interfaces" <<'EOF'
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+EOF
+		else
+			IP_ONLY="${IP_CFG%%/*}"
+			cat > "$ROOTFS/etc/network/interfaces" <<EOF
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet static
+    address ${IP_ONLY}
+    netmask 255.255.255.0
+    gateway ${GW_CFG}
+EOF
+		fi
+		cat > "$ROOTFS/etc/inittab" <<'EOF'
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+tty1::respawn:/sbin/getty 38400 tty1
+::ctrlaltdel:/sbin/reboot
+::shutdown:/sbin/openrc shutdown
+EOF
+		log "Bootstrapping OpenRC inside Alpine rootfs via chroot..."
+		mount -t proc proc "$ROOTFS/proc"
+		chroot "$ROOTFS" /sbin/apk update
+		chroot "$ROOTFS" /sbin/apk add openrc alpine-base iproute2
+		chroot "$ROOTFS" /sbin/rc-update add networking boot
+		umount "$ROOTFS/proc"
+		;;
+
+	custom)
+		if [ -z "$CUSTOM_URL" ]; then
+			log "ERROR: --url is required for custom rootfs provisioning."
+			finish_fail
+			exit 1
+		fi
+		download_or_copy "$CUSTOM_URL" "$TMP_TAR"
+		log "Extracting custom rootfs archive..."
+		tar -xpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
+		rm -f "$TMP_TAR"
+		[ -f "$ROOTFS/etc/resolv.conf" ] || echo "nameserver ${GW_CFG}" > "$ROOTFS/etc/resolv.conf"
+		;;
+esac
+
+log "Writing LXC configuration -> $LXC_PATH/$NAME/config"
+cat > "$LXC_PATH/$NAME/config" <<EOF
+lxc.uts.name = ${NAME}
+lxc.arch = ${ARCH}
+lxc.rootfs.path = dir:${ROOTFS}
+lxc.init.cmd = /sbin/init
+
+# Virtual Ethernet on host bridge (${BRIDGE})
+lxc.net.0.type = veth
+lxc.net.0.link = ${BRIDGE}
+lxc.net.0.flags = up
+lxc.net.0.name = eth0
+
+# Resource Limits
+lxc.cgroup2.memory.max = ${RAM_LIMIT}
+lxc.cgroup2.cpuset.cpus = ${CPUS}
+
+# Autostart on boot (lxc-auto)
+lxc.start.auto = ${AUTOSTART}
+
+# Console & PTYs
+lxc.tty.max = 4
+lxc.pty.max = 1024
+lxc.console.path = none
+EOF
+
+if [ "$START_NOW" = "1" ] && command -v lxc-start >/dev/null 2>&1; then
+	log "Starting container '$NAME'..."
+	lxc-start -n "$NAME" -d
+	sleep 2
+	lxc-info -n "$NAME" 2>&1 || true
+fi
+
+rm -f "$LOCK_FILE"
+echo "done:$NAME:$DISTRO" > "$STATE_FILE"
+log "=== SUCCESS: Container '$NAME' is ready! ==="
+exit 0

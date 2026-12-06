@@ -26,8 +26,23 @@ msgstr "Provisionamento USB"
 msgid "Front-Panel & CPLD"
 msgstr "Painel Frontal e CPLD"
 
-msgid "PA-200 Appliance Command Center (v4.2)"
-msgstr "Central de Controle PA-200 (v4.2)"
+msgid "PA-200 Appliance Command Center (v5.0)"
+msgstr "Central de Controle PA-200 (v5.0)"
+
+msgid "Containers (LXC)"
+msgstr "Containers (LXC)"
+
+msgid "Containers"
+msgstr "Containers"
+
+msgid "Provision / Create"
+msgstr "Provisionar / Criar"
+
+msgid "Settings & Console"
+msgstr "Configurações e Console"
+
+msgid "Web Terminal"
+msgstr "Terminal Web"
 
 msgid "Identify Chassis"
 msgstr "Identificar Chassi"

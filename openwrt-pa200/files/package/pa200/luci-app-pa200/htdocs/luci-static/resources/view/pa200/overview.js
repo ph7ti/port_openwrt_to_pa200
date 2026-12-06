@@ -375,7 +375,7 @@ return view.extend({
 
 		const header = E('div', { 'class': 'pa200-header-bar' }, [
 			E('div', { 'class': 'pa200-title-block' }, [
-				E('h2', {}, _('PA-200 Appliance Command Center (v4.2)')),
+				E('h2', {}, _('PA-200 Appliance Command Center (v5.0)')),
 				E('div', { 'class': 'pa200-subtitle' }, _('Cavium OCTEON II CN6320 · ECC DDR3 · Dual-Fan W83792G · Lattice CPLD · NGFW/SOC Suite'))
 			]),
 			E('div', { 'class': 'pa200-actions-bar' }, [
@@ -399,6 +399,10 @@ return view.extend({
 					'class': 'btn cbi-button',
 					'href': L.url('admin/pa200/usb')
 				}, _('USB Provisioner')),
+				E('a', {
+					'class': 'btn cbi-button',
+					'href': L.url('admin/containers/list')
+				}, _('Containers (LXC)')),
 				E('a', {
 					'class': 'btn cbi-button',
 					'href': L.url('admin/pa200/cooling')

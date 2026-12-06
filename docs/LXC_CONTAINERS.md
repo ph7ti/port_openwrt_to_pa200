@@ -19,8 +19,11 @@ The upstream LXC image catalog (`images.linuxcontainers.org`, used by the *Downl
 | :--- | :--- | :--- | :--- | :--- |
 | **Gentoo Linux** | `mips3_n64` (64-bit MSB, OpenRC) | **Yes — 100% native** | **Actively maintained** (rolling autobuilds) | Full general-purpose Linux container with current security updates |
 | **Alpine Linux** | `mips64` (64-bit MSB, `musl`, v3.14) | **Yes — 100% native** | **EOL** (dropped after Alpine 3.14) | Ultra-light (~3 MB) **offline / internal lab** containers only |
-| **Debian** | `mips` (32-bit MSB O32, Buster) | **Requires `CONFIG_MIPS32_O32=y`** kernel rebuild | **EOL** (`archive.debian.org`) | Legacy `apt`/glibc internal lab workloads |
+| **Debian** | `mips` (32-bit MSB O32, Buster) | **Yes — 100% native (v5.0+ `CONFIG_MIPS32_O32=y` enabled!)** | **EOL** (`archive.debian.org`) | Legacy `apt`/glibc internal lab workloads |
 | **OpenWrt 24.10** *(Bonus)* | `mips64_octeonplus` (64-bit MSB, `musl`) | **Yes — 100% native** | **Actively maintained** (OpenWrt 24.10) | **Recommended lightweight `musl` container** for internet-facing services |
+
+> [!TIP]
+> **New in Project v5.0:** All LXC tools (`lxc-start`, `lxc-ls`, `lxc-attach`, `lxc-auto`, etc.), GNU `tar`/`gzip`/`xz`, `CONFIG_MIPS32_O32=y`, the LAN-only **Web Terminal (`ttyd`)**, and the dedicated **`Containers (LXC)`** LuCI web menu (1-click provisioning + live lifecycle management + config editor + command runner) are **preinstalled out of the box**! Open `https://192.168.1.1` → **Containers (LXC) → Provision / Create** to deploy a container with zero CLI setup.
 
 > [!WARNING]
 > **Security Note on EOL Distributions:** Both **Alpine 3.14 (`mips64`)** and **Debian 10 Buster (`mips`)** no longer receive upstream security patches. Keep them strictly inside isolated LAN/lab VLANs and **never expose them directly to the internet**. For internet-facing containers on the PA-200, use **Gentoo (`mips3_n64-openrc`)** or **OpenWrt 24.10 (`octeon/generic`)**.

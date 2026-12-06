@@ -185,7 +185,8 @@ const MANAGED_SERVICES = [
 	{ id: 'rsyslog', name: 'rsyslog SIEM Forwarder', category: 'Telemetry & NOC', procs: ['rsyslogd'], luci_path: null },
 	{ id: 'softflowd', name: 'softflowd NetFlow/IPFIX', category: 'Telemetry & NOC', procs: ['softflowd'], luci_path: null },
 	{ id: 'snmpd', name: 'SNMPv3 Agent (NOC)', category: 'Telemetry & NOC', procs: ['snmpd'], luci_path: 'admin/services/snmpd' },
-	{ id: 'watchcat', name: 'Watchcat Watchdog', category: 'Telemetry & NOC', procs: ['watchcat'], luci_path: 'admin/services/watchcat' }
+	{ id: 'watchcat', name: 'Watchcat Watchdog', category: 'Telemetry & NOC', procs: ['watchcat'], luci_path: 'admin/services/watchcat' },
+	{ id: 'ttyd', name: 'Web Terminal (ttyd)', category: 'Containers & Console', procs: ['ttyd'], luci_path: 'admin/services/ttyd/ttyd' }
 ];
 
 const UCI_GATED_SERVICES = {
@@ -1233,6 +1234,311 @@ const methods = {
 			if (index(out, 'UPGRADE_STARTED:') >= 0)
 				return { ok: true, message: out };
 			return { ok: false, error: out || 'Upgrade failed' };
+		}
+	},
+
+	getLxcOverview: {
+		call: function() {
+			const LXC_PATH = '/srv/lxc';
+			const procs = process_list();
+			const installed = access('/usr/bin/lxc-start', 'x') && access('/usr/bin/lxc-ls', 'x');
+			const ttyd_running = proc_running(procs, ['ttyd']);
+			const lxc_auto_enabled = access('/etc/init.d/lxc-auto', 'x') ? init_enabled('lxc-auto') : false;
+
+			// Storage stats for /srv/lxc (or / fallback)
+			const st_path = access(LXC_PATH) ? LXC_PATH : '/';
+			const vfs = statvfs(st_path) ?? {};
+			const bsize = vfs.bsize ?? 4096;
+			const storage_total_mb = int(((vfs.blocks ?? 0) * bsize) / (1024 * 1024));
+			const storage_avail_mb = int(((vfs.bavail ?? 0) * bsize) / (1024 * 1024));
+
+			// Host bridges
+			const bridges = [];
+			for (let iface in (lsdir('/sys/class/net') ?? [])) {
+				if (access(`/sys/class/net/${iface}/bridge`))
+					push(bridges, iface);
+			}
+			sort(bridges);
+			if (!length(bridges)) push(bridges, 'br-lan');
+
+			// Containers
+			const containers = [];
+			if (installed && access(LXC_PATH)) {
+				let entries = lsdir(LXC_PATH) ?? [];
+				sort(entries);
+				for (let name in entries) {
+					let cfg_path = `${LXC_PATH}/${name}/config`;
+					if (!access(cfg_path)) continue;
+
+					let cfg_raw = readfile(cfg_path) ?? '';
+					let arch = 'mips64';
+					let bridge = 'br-lan';
+					let mem_limit = 'unlimited';
+					let cpus = '0-1';
+					let autostart = false;
+
+					for (let line in split(cfg_raw, '\n')) {
+						let m;
+						if ((m = match(line, /^\s*lxc\.arch\s*=\s*(\S+)/))) arch = m[1];
+						else if ((m = match(line, /^\s*lxc\.net\.0\.link\s*=\s*(\S+)/))) bridge = m[1];
+						else if ((m = match(line, /^\s*lxc\.cgroup2?\.memory\.max\s*=\s*(\S+)/))) mem_limit = m[1];
+						else if ((m = match(line, /^\s*lxc\.cgroup2?\.cpuset\.cpus\s*=\s*(\S+)/))) cpus = m[1];
+						else if ((m = match(line, /^\s*lxc\.start\.auto\s*=\s*([01])/))) autostart = (m[1] == '1');
+					}
+
+					let state = 'STOPPED';
+					let pid = null;
+					let ips = [];
+					let mem_use = '-';
+					let cpu_use = '-';
+
+					let info = run_cmd(`lxc-info -n ${shellquote(name)} 2>/dev/null`);
+					for (let line in split(info, '\n')) {
+						let m;
+						if ((m = match(line, /^State:\s+(\S+)/))) state = m[1];
+						else if ((m = match(line, /^PID:\s+([0-9]+)/))) pid = int(m[1]);
+						else if ((m = match(line, /^IP:\s+(\S+)/))) push(ips, m[1]);
+						else if ((m = match(line, /^Memory use:\s+(.+)$/))) mem_use = trim(m[1]);
+						else if ((m = match(line, /^CPU use:\s+(.+)$/))) cpu_use = trim(m[1]);
+					}
+
+					push(containers, {
+						name,
+						state,
+						pid,
+						ips,
+						mem_use,
+						cpu_use,
+						arch,
+						bridge,
+						mem_limit,
+						cpus,
+						autostart
+					});
+				}
+			}
+
+			// Local/USB rootfs archives available for quick import
+			const local_archives = [];
+			for (let dir in ['/srv/lxc', '/tmp']) {
+				for (let fn in (lsdir(dir) ?? [])) {
+					if (match(fn, /\.tar\.(gz|xz|bz2)$/))
+						push(local_archives, `${dir}/${fn}`);
+				}
+			}
+
+			// Provisioning status
+			const prov_state = read_str('/tmp/pa200-lxc-provision.state') ?? 'idle';
+			const lock_pid = read_int('/tmp/pa200-lxc-provision.lock');
+			const prov_active = (lock_pid != null && access(`/proc/${lock_pid}`));
+
+			return {
+				installed,
+				lxc_path: LXC_PATH,
+				lxc_auto_enabled,
+				ttyd_running,
+				storage_total_mb,
+				storage_avail_mb,
+				bridges,
+				containers,
+				local_archives,
+				provision: {
+					active: prov_active,
+					state: prov_state
+				}
+			};
+		}
+	},
+
+	lxcAction: {
+		args: { name: 'ct1', action: 'start', target_name: '' },
+		call: function(req) {
+			const name = req.args?.name ?? '';
+			const action = req.args?.action ?? '';
+			const target_name = req.args?.target_name ?? '';
+			const LXC_PATH = '/srv/lxc';
+
+			if (!match(name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$/))
+				return { ok: false, error: 'Invalid container name' };
+
+			const cfg_path = `${LXC_PATH}/${name}/config`;
+			if (!access(cfg_path))
+				return { ok: false, error: `Container '${name}' not found` };
+
+			const qn = shellquote(name);
+			switch (action) {
+			case 'start':
+				run_cmd(`lxc-start -n ${qn} -d 2>&1`);
+				return { ok: true, message: `Started container '${name}'` };
+			case 'stop':
+				run_cmd(`( lxc-stop -n ${qn} -t 10 || lxc-stop -n ${qn} -k ) >/dev/null 2>&1 &`);
+				return { ok: true, message: `Stopping container '${name}'...` };
+			case 'kill':
+				run_cmd(`lxc-stop -n ${qn} -k 2>&1`);
+				return { ok: true, message: `Force-stopped container '${name}'` };
+			case 'restart':
+				run_cmd(`( lxc-stop -n ${qn} -t 8 || lxc-stop -n ${qn} -k; lxc-start -n ${qn} -d ) >/dev/null 2>&1 &`);
+				return { ok: true, message: `Restarting container '${name}'...` };
+			case 'freeze':
+				run_cmd(`lxc-freeze -n ${qn} 2>&1`);
+				return { ok: true, message: `Frozen container '${name}'` };
+			case 'unfreeze':
+				run_cmd(`lxc-unfreeze -n ${qn} 2>&1`);
+				return { ok: true, message: `Unfrozen container '${name}'` };
+			case 'destroy':
+				run_cmd(`lxc-stop -n ${qn} -k >/dev/null 2>&1; lxc-destroy -n ${qn} -f 2>&1`);
+				return { ok: true, message: `Destroyed container '${name}'` };
+			case 'clone':
+				if (!match(target_name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$/))
+					return { ok: false, error: 'Invalid clone target name' };
+				if (access(`${LXC_PATH}/${target_name}`))
+					return { ok: false, error: `Container '${target_name}' already exists` };
+				run_cmd(`lxc-copy -n ${qn} -N ${shellquote(target_name)} 2>&1`);
+				return { ok: true, message: `Cloned '${name}' -> '${target_name}'` };
+			case 'autostart_on':
+			case 'autostart_off': {
+				const val = (action == 'autostart_on') ? '1' : '0';
+				let raw = readfile(cfg_path) ?? '';
+				if (match(raw, /^\s*lxc\.start\.auto\s*=/m))
+					raw = replace(raw, /^\s*lxc\.start\.auto\s*=.*$/m, `lxc.start.auto = ${val}`);
+				else
+					raw = rtrim(raw, '\n') + `\nlxc.start.auto = ${val}\n`;
+				writefile(cfg_path, raw);
+				return { ok: true, message: `Autostart set to ${val} for '${name}'` };
+			}
+			default:
+				return { ok: false, error: 'Unknown action' };
+			}
+		}
+	},
+
+	lxcProvision: {
+		args: {
+			name: 'ct1',
+			distro: 'openwrt',
+			url: '',
+			arch: 'mips64',
+			bridge: 'br-lan',
+			ip: 'dhcp',
+			gw: '192.168.1.1',
+			ram: '512M',
+			cpus: '0-1',
+			autostart: 0,
+			start_now: 1
+		},
+		call: function(req) {
+			const a = req.args ?? {};
+			const name = a.name ?? '';
+			const distro = a.distro ?? 'openwrt';
+			const url = trim(a.url ?? '');
+			const arch = a.arch ?? 'mips64';
+			const bridge = a.bridge ?? 'br-lan';
+			const ip = trim(a.ip ?? 'dhcp') || 'dhcp';
+			const gw = trim(a.gw ?? '192.168.1.1') || '192.168.1.1';
+			const ram = trim(a.ram ?? '512M') || '512M';
+			const cpus = trim(a.cpus ?? '0-1') || '0-1';
+			const autostart = int(a.autostart ?? 0) ? '1' : '0';
+			const start_now = int(a.start_now ?? 1) ? '1' : '0';
+
+			if (!match(name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$/))
+				return { ok: false, error: 'Invalid container name (use letters, digits, -, _, .)' };
+			if (access(`/srv/lxc/${name}`))
+				return { ok: false, error: `Container '${name}' already exists` };
+			if (!match(distro, /^(openwrt|gentoo|alpine|custom)$/))
+				return { ok: false, error: 'Invalid distro selection' };
+			if (distro == 'custom' && !length(url))
+				return { ok: false, error: 'URL or local tarball path is required for Custom rootfs' };
+			if (length(url) && !match(url, /^(https?:\/\/[^\s'"]+|\/[A-Za-z0-9_.\/-]+)$/))
+				return { ok: false, error: 'Invalid URL or file path' };
+			if (!match(arch, /^(mips64|mips)$/))
+				return { ok: false, error: 'Invalid architecture' };
+			if (!match(bridge, /^[a-zA-Z0-9_.-]{1,16}$/))
+				return { ok: false, error: 'Invalid bridge interface' };
+			if (ip != 'dhcp' && !match(ip, /^[0-9]{1,3}(\.[0-9]{1,3}){3}(\/[0-9]{1,2})?$/))
+				return { ok: false, error: 'IP must be "dhcp" or valid IPv4/CIDR (e.g. 192.168.1.210/24)' };
+			if (!match(gw, /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/))
+				return { ok: false, error: 'Invalid IPv4 gateway' };
+			if (!match(ram, /^[0-9]+[MG]$/))
+				return { ok: false, error: 'RAM limit must look like 512M, 1024M, or 2G' };
+			if (!match(cpus, /^(0|1|0-1|0,1)$/))
+				return { ok: false, error: 'CPUs must be 0, 1, or 0-1' };
+
+			const lock_pid = read_int('/tmp/pa200-lxc-provision.lock');
+			if (lock_pid != null && access(`/proc/${lock_pid}`))
+				return { ok: false, error: 'Another container provisioning task is already running' };
+
+			let cmd = `/usr/sbin/pa200-lxc-provision --name ${shellquote(name)} --distro ${shellquote(distro)} --arch ${shellquote(arch)} --bridge ${shellquote(bridge)} --ip ${shellquote(ip)} --gw ${shellquote(gw)} --ram ${shellquote(ram)} --cpus ${shellquote(cpus)} --autostart ${autostart} --start-now ${start_now}`;
+			if (length(url))
+				cmd += ` --url ${shellquote(url)}`;
+
+			writefile('/tmp/pa200-lxc-provision.log', `Starting provisioning of '${name}' (${distro})...\n`);
+			writefile('/tmp/pa200-lxc-provision.state', `running:${name}:${distro}\n`);
+			run_cmd(`( ${cmd} ) > /tmp/pa200-lxc-provision.log 2>&1 &`);
+
+			return { ok: true, name, distro };
+		}
+	},
+
+	getLxcProvisionStatus: {
+		call: function() {
+			const state = read_str('/tmp/pa200-lxc-provision.state') ?? 'idle';
+			const lock_pid = read_int('/tmp/pa200-lxc-provision.lock');
+			const active = (lock_pid != null && access(`/proc/${lock_pid}`));
+			const log = trim(run_cmd('tail -n 100 /tmp/pa200-lxc-provision.log 2>/dev/null'));
+			return { active, state, log };
+		}
+	},
+
+	lxcGetConfig: {
+		args: { name: 'ct1' },
+		call: function(req) {
+			const name = req.args?.name ?? '';
+			if (!match(name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$/))
+				return { ok: false, error: 'Invalid container name' };
+			const p = `/srv/lxc/${name}/config`;
+			if (!access(p))
+				return { ok: false, error: 'Config file not found' };
+			return { ok: true, name, content: readfile(p) ?? '' };
+		}
+	},
+
+	lxcSaveConfig: {
+		args: { name: 'ct1', content: '' },
+		call: function(req) {
+			const name = req.args?.name ?? '';
+			const content = req.args?.content ?? '';
+			if (!match(name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$/))
+				return { ok: false, error: 'Invalid container name' };
+			const p = `/srv/lxc/${name}/config`;
+			if (!access(p))
+				return { ok: false, error: 'Container not found' };
+			writefile(p, content);
+			return { ok: true, name };
+		}
+	},
+
+	lxcExec: {
+		args: { name: 'ct1', command: 'uname -a' },
+		call: function(req) {
+			const name = req.args?.name ?? '';
+			const cmd = trim(req.args?.command ?? '');
+			if (!match(name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$/))
+				return { ok: false, error: 'Invalid container name' };
+			if (!length(cmd))
+				return { ok: false, error: 'Empty command' };
+			const out = run_cmd(`lxc-attach -n ${shellquote(name)} -- /bin/sh -c ${shellquote(cmd)} 2>&1 | head -c 16384`);
+			return { ok: true, name, output: out };
+		}
+	},
+
+	getLxcCheckConfig: {
+		call: function() {
+			if (!access('/usr/bin/lxc-checkconfig', 'x'))
+				return { ok: false, error: 'lxc-checkconfig not installed' };
+			const raw = run_cmd('lxc-checkconfig 2>&1');
+			// Strip ANSI color escape codes
+			const clean = replace(raw, /\x1b\[[0-9;]*m/g, '');
+			return { ok: true, output: trim(clean) };
 		}
 	}
 };

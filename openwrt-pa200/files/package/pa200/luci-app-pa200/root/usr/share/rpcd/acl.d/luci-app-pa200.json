@@ -9,6 +9,10 @@
 					"getNgfwTelemetry",
 					"getLoadBalancerStatus",
 					"getUsbStatus",
+					"getLxcOverview",
+					"getLxcProvisionStatus",
+					"getLxcCheckConfig",
+					"lxcGetConfig",
 					"runArpScan"
 				],
 				"mwan3": [
@@ -40,7 +44,11 @@
 					"setMwanPolicy",
 					"configureWan2",
 					"applyHaproxyConfig",
-					"runUsbAction"
+					"runUsbAction",
+					"lxcAction",
+					"lxcProvision",
+					"lxcSaveConfig",
+					"lxcExec"
 				]
 			},
 			"uci": [

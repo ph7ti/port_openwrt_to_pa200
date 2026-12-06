@@ -23,6 +23,18 @@ msgstr "Balanceador de Carga"
 msgid "USB Provisioner"
 msgstr "Aprovisionamiento USB"
 
+msgid "Containers (LXC)"
+msgstr "Contenedores (LXC)"
+
+msgid "Containers"
+msgstr "Contenedores"
+
+msgid "Provision / Create"
+msgstr "Aprovisionar / Crear"
+
+msgid "Settings & Console"
+msgstr "Ajustes y Consola"
+
 msgid "Front-Panel & CPLD"
 msgstr "Panel Frontal y CPLD"
 

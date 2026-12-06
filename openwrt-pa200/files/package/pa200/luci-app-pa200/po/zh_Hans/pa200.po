@@ -23,6 +23,18 @@ msgstr "负载均衡"
 msgid "USB Provisioner"
 msgstr "USB 离线部署"
 
+msgid "Containers (LXC)"
+msgstr "容器 (LXC)"
+
+msgid "Containers"
+msgstr "容器列表"
+
+msgid "Provision / Create"
+msgstr "创建 / 部署"
+
+msgid "Settings & Console"
+msgstr "设置与终端"
+
 msgid "Front-Panel & CPLD"
 msgstr "前面板与 CPLD"
 

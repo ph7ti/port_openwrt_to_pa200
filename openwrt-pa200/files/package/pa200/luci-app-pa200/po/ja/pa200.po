@@ -23,6 +23,18 @@ msgstr "ロードバランサー"
 msgid "USB Provisioner"
 msgstr "USB プロビジョニング"
 
+msgid "Containers (LXC)"
+msgstr "コンテナ (LXC)"
+
+msgid "Containers"
+msgstr "コンテナ一覧"
+
+msgid "Provision / Create"
+msgstr "プロビジョニング / 作成"
+
+msgid "Settings & Console"
+msgstr "設定とコンソール"
+
 msgid "Front-Panel & CPLD"
 msgstr "フロントパネル・CPLD"
 
