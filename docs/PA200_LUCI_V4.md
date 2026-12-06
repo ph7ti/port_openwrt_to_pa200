@@ -1,8 +1,8 @@
-# PA-200 Native LuCI Dashboard & Control Center (Project v4.0)
+# PA-200 Native LuCI Dashboard, Dark Theme & Load Balancer (Project v4.0 / v4.1)
 
 > [Back to README](../README.md) | [Enterprise Firewall & NGFW v3.1](ENTERPRISE_FIREWALL_V3.md) | [Technical Details](TECHNICAL_DETAILS.md)
 
-**Project v4.0** introduces **`luci-app-pa200`**, a native OpenWrt 24.10 LuCI web application (`ucode` `rpcd` backend + client-side JavaScript views) built specifically for the **Palo Alto Networks PA-200** hardware and its v3.1 NGFW/SOC security stack.
+**Project v4.0 / v4.1** introduces **`luci-app-pa200`** (a native OpenWrt 24.10 LuCI web application with `ucode` `rpcd` backend + client-side JS views), **`luci-theme-material-dark`** (dark mode variant of the Material design theme selectable under **System → System → Language and Style → Design**), preinstalled multilingual LuCI support (**English, Português BR/PT, Español, 日本語, 简体中文**), and an XZ-compressed live-boot `initramfs` image.
 
 ---
 

@@ -1,0 +1,78 @@
+msgid ""
+msgstr ""
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "PA-200 Appliance"
+msgstr "Appliance PA-200"
+
+msgid "Dashboard"
+msgstr "Panel Principal"
+
+msgid "Thermal & Dual-Fan"
+msgstr "Térmica y Ventiladores"
+
+msgid "NGFW & SOC Live"
+msgstr "NGFW y SOC en Vivo"
+
+msgid "Load Balancer"
+msgstr "Balanceador de Carga"
+
+msgid "Front-Panel & CPLD"
+msgstr "Panel Frontal y CPLD"
+
+msgid "Identify Chassis"
+msgstr "Identificar Chasis"
+
+msgid "Fan Curve"
+msgstr "Curva de Ventiladores"
+
+msgid "System & SMP"
+msgstr "Sistema y SMP"
+
+msgid "ECC DDR3 Memory"
+msgstr "Memoria DDR3 ECC"
+
+msgid "Physical Ports & Bridge"
+msgstr "Puertos Físicos y Bridge"
+
+msgid "Enterprise Firewall & NGFW/SOC Stack"
+msgstr "Suite Enterprise Firewall y NGFW/SOC"
+
+msgid "RUNNING"
+msgstr "ACTIVO"
+
+msgid "Standby"
+msgstr "En espera"
+
+msgid "Start"
+msgstr "Iniciar"
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "Stop"
+msgstr "Detener"
+
+msgid "Configure"
+msgstr "Configurar"
+
+msgid "Apply Policy"
+msgstr "Aplicar Política"
+
+msgid "Refresh Now"
+msgstr "Actualizar Ahora"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Restore Health LEDs"
+msgstr "Restaurar LEDs de Salud"
+
+msgid "Turn On"
+msgstr "Encender"
+
+msgid "Turn Off"
+msgstr "Apagar"

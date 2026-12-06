@@ -5,11 +5,8 @@
 
 import { access, lsdir, popen, readfile, readlink, rename, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
-import { connect } from 'ubus';
 import { init_enabled, init_action, process_list } from 'luci.sys';
 import { statvfs, uname } from 'luci.core';
-
-const ubus = connect();
 
 const HWMON_W83792 = '/sys/bus/i2c/devices/0-002c';
 const CPLD_DIR = '/sys/kernel/pa200_cpld';
@@ -679,13 +676,9 @@ const methods = {
 			const uci = cursor();
 
 			// 1. Multi-WAN (mwan3 + network)
+			// NOTE: mwan3 status is queried directly from the browser via ubus ('mwan3' 'status')
+			// to avoid rpcd single-threaded self-deadlock when calling another rpcd plugin in-process.
 			const mwan_running = proc_running(procs, ['mwan3track', 'mwan3rtmon']);
-			let mwan_ubus = null;
-			try {
-				mwan_ubus = ubus.call('mwan3', 'status', {});
-			} catch (e) {
-				mwan_ubus = null;
-			}
 
 			uci.load('mwan3');
 			const def_rule = uci.get_all('mwan3', 'default_rule_v4') ?? {};
@@ -726,7 +719,7 @@ const methods = {
 
 			let haproxy_stats = [];
 			if (haproxy_running && access('/var/run/haproxy.sock') && access('/usr/bin/socat', 'x')) {
-				const csv = run_cmd('echo "show stat" | socat - UNIX-CONNECT:/var/run/haproxy.sock 2>/dev/null');
+				const csv = run_cmd('echo "show stat" | socat -t 1 -T 1 - UNIX-CONNECT:/var/run/haproxy.sock 2>/dev/null');
 				let headers = null;
 				for (let line in split(csv, '\n')) {
 					line = trim(line);
@@ -760,7 +753,6 @@ const methods = {
 			return {
 				mwan3: {
 					running: mwan_running,
-					status: mwan_ubus,
 					policy: def_rule.use_policy ?? 'balanced',
 					https_sticky: https_rule.sticky == '1',
 					wan_enabled: mwan_wan_cfg.enabled == '1',
@@ -809,8 +801,8 @@ const methods = {
 			uci.set('mwan3', 'wanb_m2_w2', 'weight', '' + w2);
 			uci.commit('mwan3');
 
-			const rc = init_action('mwan3', 'restart');
-			return { ok: (rc == true || rc == 0), policy, wan_weight: w1, wanb_weight: w2 };
+			run_cmd('( /etc/init.d/mwan3 restart ) >/dev/null 2>&1 &');
+			return { ok: true, policy, wan_weight: w1, wanb_weight: w2 };
 		}
 	},
 
@@ -897,9 +889,7 @@ const methods = {
 			uci.commit('firewall');
 			uci.commit('mwan3');
 
-			init_action('network', 'reload');
-			init_action('firewall', 'reload');
-			init_action('mwan3', 'restart');
+			run_cmd('( /etc/init.d/network reload; /etc/init.d/firewall reload; sleep 1; /etc/init.d/mwan3 restart ) >/dev/null 2>&1 &');
 
 			return { ok: true, action, port };
 		}

@@ -9,6 +9,9 @@
 					"getNgfwTelemetry",
 					"getLoadBalancerStatus",
 					"runArpScan"
+				],
+				"mwan3": [
+					"status"
 				]
 			},
 			"uci": [

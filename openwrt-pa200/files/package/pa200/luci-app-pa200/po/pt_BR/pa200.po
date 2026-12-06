@@ -1,0 +1,144 @@
+msgid ""
+msgstr ""
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "PA-200 Appliance"
+msgstr "Appliance PA-200"
+
+msgid "Dashboard"
+msgstr "Painel Geral"
+
+msgid "Thermal & Dual-Fan"
+msgstr "Térmica e Ventoinhas"
+
+msgid "NGFW & SOC Live"
+msgstr "NGFW e SOC ao Vivo"
+
+msgid "Load Balancer"
+msgstr "Balanceador de Carga"
+
+msgid "Front-Panel & CPLD"
+msgstr "Painel Frontal e CPLD"
+
+msgid "PA-200 Appliance Command Center (v4.1)"
+msgstr "Central de Controle PA-200 (v4.1)"
+
+msgid "Identify Chassis"
+msgstr "Identificar Chassi"
+
+msgid "Fan Curve"
+msgstr "Curva das Ventoinhas"
+
+msgid "System & SMP"
+msgstr "Sistema e SMP"
+
+msgid "ECC DDR3 Memory"
+msgstr "Memória DDR3 ECC"
+
+msgid "SSD & Conntrack"
+msgstr "SSD e Conexões"
+
+msgid "Physical Ports & Bridge"
+msgstr "Portas Físicas e Bridge"
+
+msgid "W83792G Hardware Voltage Rails"
+msgstr "Tensões de Hardware W83792G"
+
+msgid "Enterprise Firewall & NGFW/SOC Stack"
+msgstr "Suíte Enterprise Firewall e NGFW/SOC"
+
+msgid "Live Service Control"
+msgstr "Controle de Serviços"
+
+msgid "Service"
+msgstr "Serviço"
+
+msgid "State"
+msgstr "Estado"
+
+msgid "Boot"
+msgstr "Inicialização"
+
+msgid "Actions"
+msgstr "Ações"
+
+msgid "RUNNING"
+msgstr "ATIVO"
+
+msgid "Standby"
+msgstr "Em espera"
+
+msgid "Autostart"
+msgstr "Automático"
+
+msgid "Manual"
+msgstr "Manual"
+
+msgid "Start"
+msgstr "Iniciar"
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Configure"
+msgstr "Configurar"
+
+msgid "PA-200 Thermal & Dual-Fan Control"
+msgstr "Controle Térmico e Dual-Fan do PA-200"
+
+msgid "PA-200 Unified Load Balancer (Multi-WAN & HAProxy)"
+msgstr "Balanceador de Carga Unificado PA-200 (Multi-WAN e HAProxy)"
+
+msgid "Multi-WAN Outbound Load Balancing (MWAN3)"
+msgstr "Balanceamento de Carga Multi-WAN (MWAN3)"
+
+msgid "Multi-WAN Policy & Weights"
+msgstr "Política e Pesos Multi-WAN"
+
+msgid "Apply Policy"
+msgstr "Aplicar Política"
+
+msgid "Quick Secondary WAN (WAN2) Port Setup"
+msgstr "Configuração Rápida de WAN Secundária (WAN2)"
+
+msgid "Enable Secondary WAN (wanb)"
+msgstr "Ativar WAN Secundária (wanb)"
+
+msgid "Disable WAN2 & Restore to LAN"
+msgstr "Desativar WAN2 e Restaurar para LAN"
+
+msgid "HAProxy 3.0 L4/L7 Server Load Balancer"
+msgstr "Balanceador de Servidores HAProxy 3.0 (L4/L7)"
+
+msgid "HAProxy 3.0 L4/L7 Load Balancer Live Stats"
+msgstr "Estatísticas ao Vivo do HAProxy 3.0"
+
+msgid "PA-200 NGFW & SOC Live Telemetry"
+msgstr "Telemetria NGFW e SOC ao Vivo do PA-200"
+
+msgid "Refresh Now"
+msgstr "Atualizar Agora"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "PA-200 Front-Panel LEDs & CPLD"
+msgstr "LEDs do Painel Frontal e CPLD do PA-200"
+
+msgid "Identify Chassis (6s)"
+msgstr "Identificar Chassi (6s)"
+
+msgid "Restore Health LEDs"
+msgstr "Restaurar LEDs de Saúde"
+
+msgid "Turn On"
+msgstr "Ligar"
+
+msgid "Turn Off"
+msgstr "Desligar"

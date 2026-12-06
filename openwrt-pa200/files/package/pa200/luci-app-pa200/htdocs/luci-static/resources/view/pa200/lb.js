@@ -13,6 +13,12 @@ const callLoadBalancerStatus = rpc.declare({
 	expect: {}
 });
 
+const callMwanStatus = rpc.declare({
+	object: 'mwan3',
+	method: 'status',
+	expect: {}
+});
+
 const callSetMwanPolicy = rpc.declare({
 	object: 'luci.pa200',
 	method: 'setMwanPolicy',
@@ -140,12 +146,16 @@ return view.extend({
 	load: function () {
 		return Promise.all([
 			callLoadBalancerStatus(),
+			L.resolveDefault(callMwanStatus(), {}),
 			uci.load('pa200_lb')
 		]);
 	},
 
 	render: function (data) {
 		const initialStatus = data[0] || {};
+		if (initialStatus.mwan3) {
+			initialStatus.mwan3.status = data[1] || {};
+		}
 		const mwanLiveBox = E('div', {});
 		const mwanCtrlBox = E('div', {});
 		const haLiveBox = E('div', {});
@@ -345,8 +355,21 @@ return view.extend({
 			dom.content(haLiveBox, buildHaproxyStatsCard(st.haproxy || {}));
 		}
 
+		function fetchCombinedStatus() {
+			return Promise.all([
+				callLoadBalancerStatus(),
+				L.resolveDefault(callMwanStatus(), {})
+			]).then(function (res) {
+				const st = res[0] || {};
+				if (st.mwan3) {
+					st.mwan3.status = res[1] || {};
+				}
+				return st;
+			});
+		}
+
 		function refresh() {
-			return callLoadBalancerStatus().then(function (st) {
+			return fetchCombinedStatus().then(function (st) {
 				updateStatus(st);
 				renderMwanControls((st && st.mwan3) || {});
 			});
@@ -387,7 +410,7 @@ return view.extend({
 			updateStatus(initialStatus);
 			renderMwanControls(initialStatus.mwan3 || {});
 			poll.add(function () {
-				return callLoadBalancerStatus().then(updateStatus);
+				return fetchCombinedStatus().then(updateStatus);
 			}, 5);
 
 			return root;

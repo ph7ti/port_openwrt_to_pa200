@@ -1,0 +1,75 @@
+msgid ""
+msgstr ""
+"Language: zh_Hans\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "PA-200 Appliance"
+msgstr "PA-200 设备管理"
+
+msgid "Dashboard"
+msgstr "仪表盘"
+
+msgid "Thermal & Dual-Fan"
+msgstr "温控与双风扇"
+
+msgid "NGFW & SOC Live"
+msgstr "NGFW / SOC 实时监控"
+
+msgid "Load Balancer"
+msgstr "负载均衡"
+
+msgid "Front-Panel & CPLD"
+msgstr "前面板与 CPLD"
+
+msgid "Identify Chassis"
+msgstr "定位设备"
+
+msgid "Fan Curve"
+msgstr "风扇曲线"
+
+msgid "System & SMP"
+msgstr "系统与 SMP"
+
+msgid "ECC DDR3 Memory"
+msgstr "ECC DDR3 内存"
+
+msgid "Physical Ports & Bridge"
+msgstr "物理端口与网桥"
+
+msgid "RUNNING"
+msgstr "运行中"
+
+msgid "Standby"
+msgstr "待机"
+
+msgid "Start"
+msgstr "启动"
+
+msgid "Restart"
+msgstr "重启"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Configure"
+msgstr "配置"
+
+msgid "Apply Policy"
+msgstr "应用策略"
+
+msgid "Refresh Now"
+msgstr "立即刷新"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Restore Health LEDs"
+msgstr "恢复状态指示灯"
+
+msgid "Turn On"
+msgstr "开启"
+
+msgid "Turn Off"
+msgstr "关闭"

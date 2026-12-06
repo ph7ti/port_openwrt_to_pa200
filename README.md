@@ -1,8 +1,8 @@
-# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW & LuCI Edition (v4.0)
+# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW & LuCI Edition (v4.1)
 
 > **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
 
-[![Project Version](https://img.shields.io/badge/Project-v4.0%20LuCI%20%2B%20NGFW-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v4.0)
+[![Project Version](https://img.shields.io/badge/Project-v4.1%20LuCI%20%2B%20NGFW-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v4.1)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
 [![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)
@@ -24,7 +24,7 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
   - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
   - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
   - `lan1`, `lan2`, `lan3`: **Marvell 88E1240** (10/100/1000 SGMII) — LAN (`br-lan`, `192.168.1.1`)
-- **Native LuCI Appliance Command Center v4.0 (`luci-app-pa200`, [Details](docs/PA200_LUCI_V4.md)):** Dedicated **PA-200 Appliance** menu in LuCI (`https://192.168.1.1`) featuring an interactive front-panel CPLD LED & RJ-45 bezel visualizer, live ECC EDAC & W83792G voltage/thermal monitoring, graphical dual-fan curve control (`/etc/config/pa200_fan`), unified Start/Stop/Restart service matrix, **Unified Load Balancer** (Multi-WAN `mwan3` policy/WAN2 wizard + `HAProxy 3.0` L4/L7 pool manager & live stats), and real-time NGFW/SOC telemetry (`Netifyd` DPI, `Snort 3`, `CrowdSec`, `addrwatch` + active `arp-scan`, `FRR`, `strongSwan`).
+- **Native LuCI Appliance Command Center v4.1 (`luci-app-pa200` + `MaterialDark` + Multilingual UI, [Details](docs/PA200_LUCI_V4.md)):** Dedicated **PA-200 Appliance** menu in LuCI (`https://192.168.1.1`) featuring an interactive front-panel CPLD LED & RJ-45 bezel visualizer, live ECC EDAC & W83792G voltage/thermal monitoring, graphical dual-fan curve control (`/etc/config/pa200_fan`), unified Start/Stop/Restart service matrix, **Unified Load Balancer** (Multi-WAN `mwan3` policy/WAN2 wizard + `HAProxy 3.0` L4/L7 pool manager & live stats), real-time NGFW/SOC telemetry (`Netifyd` DPI, `Snort 3`, `CrowdSec`, `addrwatch` + active `arp-scan`, `FRR`, `strongSwan`), **MaterialDark** dark theme, preinstalled LuCI languages (**English, Português BR/PT, Español, 日本語, 中文**), and XZ-compressed recovery `initramfs`.
 - **Enterprise Firewall & NGFW/SOC Suite v3.1 ([Details](docs/ENTERPRISE_FIREWALL_V3.md)):**
   - **NGFW Threat Prevention & DPI (New in v3.1):** **Snort 3** (`3.13.2` IDS/IPS with LuaJIT + DAQ3 `afpacket`/`nfq` + `kmod-nft-queue`), **CrowdSec** (`1.6.2` behavioral IPS + `crowdsec-firewall-bouncer` + LuCI), **Netifyd** (`4.4.7` / `nDPI 4.6` L7 App-ID DPI — 0.1% CPU / 19 MB RAM live!), and **addrwatch + arp-scan** (ARP spoofing & rogue MAC detection).
   - **Threat Intel, DNSSEC & Routing Policies:** `banIP` (GeoIP & threat blocklists over `nftables`), `Adblock` + `HTTPS DNS Proxy` (DoH), **Unbound** recursive DNSSEC/DoT (+ LuCI, pre-configured on port `5353` standby), **PBR** Policy-Based Routing (+ LuCI), **ACME** Let's Encrypt TLS (+ LuCI), **HAProxy 3.0 LTS**, `mwan3` Multi-WAN, and `FRR` (**BGP / OSPF / Zebra + `vtysh`**).

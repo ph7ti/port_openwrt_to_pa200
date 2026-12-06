@@ -1,0 +1,69 @@
+msgid ""
+msgstr ""
+"Language: pt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "PA-200 Appliance"
+msgstr "Appliance PA-200"
+
+msgid "Dashboard"
+msgstr "Painel Geral"
+
+msgid "Thermal & Dual-Fan"
+msgstr "Térmica e Ventoinhas"
+
+msgid "NGFW & SOC Live"
+msgstr "NGFW e SOC em Direto"
+
+msgid "Load Balancer"
+msgstr "Balanceador de Carga"
+
+msgid "Front-Panel & CPLD"
+msgstr "Painel Frontal e CPLD"
+
+msgid "Identify Chassis"
+msgstr "Identificar Chassis"
+
+msgid "Fan Curve"
+msgstr "Curva das Ventoinhas"
+
+msgid "System & SMP"
+msgstr "Sistema e SMP"
+
+msgid "ECC DDR3 Memory"
+msgstr "Memória DDR3 ECC"
+
+msgid "Physical Ports & Bridge"
+msgstr "Portas Físicas e Bridge"
+
+msgid "RUNNING"
+msgstr "ATIVO"
+
+msgid "Standby"
+msgstr "Em espera"
+
+msgid "Start"
+msgstr "Iniciar"
+
+msgid "Restart"
+msgstr "Reiniciar"
+
+msgid "Stop"
+msgstr "Parar"
+
+msgid "Configure"
+msgstr "Configurar"
+
+msgid "Refresh Now"
+msgstr "Atualizar Agora"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Turn On"
+msgstr "Ligar"
+
+msgid "Turn Off"
+msgstr "Desligar"
