@@ -20,6 +20,9 @@ msgstr "NGFW e SOC em Direto"
 msgid "Load Balancer"
 msgstr "Balanceador de Carga"
 
+msgid "USB Provisioner"
+msgstr "Provisionamento USB"
+
 msgid "Front-Panel & CPLD"
 msgstr "Painel Frontal e CPLD"
 

@@ -8,7 +8,7 @@
 
 ## Features in `luci-app-pa200`
 
-Located in the LuCI menu under **PA-200 Appliance**, the module provides five auto-refreshing views:
+Located in the LuCI menu under **PA-200 Appliance**, the module provides six auto-refreshing views:
 
 ### 1. Dashboard (`PA-200 Appliance → Dashboard`)
 - **Interactive Front-Panel Bezel:** Live visual representation of the PA-200 chassis (`PWR`, `STAT`, `ALM`, `HA`, `TEMP`, `FAN` CPLD LEDs) and all 5 physical RJ-45 Ethernet ports (`MGMT`, `LAN0/WAN`, `LAN1`, `LAN2`, `LAN3`) with real-time link speed (`100M` / `1000M` / `DOWN`).
@@ -33,7 +33,10 @@ Located in the LuCI menu under **PA-200 Appliance**, the module provides five au
 - **Multi-WAN Outbound Load Balancing (`mwan3`):** Live WAN1/WAN2 online status, latency & packet loss per track IP, one-click switching between **Balanced (Active-Active)** and **Failover** policies with custom link weights, and a quick **Secondary WAN (`wanb`)** setup helper to convert an unused port (`lan1`–`lan3` or USB Ethernet) into WAN2 and revert cleanly back to `br-lan`.
 - **HAProxy 3.0 L4/L7 Server Load Balancer:** Native UCI configuration (`/etc/config/pa200_lb`) for Virtual Services / backend server pools (`http` L7 or `tcp` L4, `roundrobin`/`leastconn`/`source`/`uri`, active health checks, `X-Forwarded-For`, sticky cookie persistence), automatic `haproxy -c` syntax validation before applying `/etc/haproxy.cfg`, and live backend UP/DOWN & session telemetry via `/var/run/haproxy.sock` + `/stats`.
 
-### 5. Front-Panel & CPLD (`PA-200 Appliance → Front-Panel & CPLD`)
+### 5. USB Provisioner (`PA-200 Appliance → USB Provisioner`)
+- Live scanning of removable USB drives (`/dev/sd[b-z]*`, with internal SATA `/dev/sda` protected), SHA-256 checksum verification, one-click offline **Upgrade (Keep Config)** / **Clean Flash (Reset)** / **Backup Config to USB**, zero-touch `AUTO_FLASH_YES` policy controls (`/etc/config/pa200_usb`), and quick TFTP+USB no-disassembly install commands. See [USB_AND_TFTP_INSTALL_V4_2.md](USB_AND_TFTP_INSTALL_V4_2.md).
+
+### 6. Front-Panel & CPLD (`PA-200 Appliance → Front-Panel & CPLD`)
 - Live control (ON/OFF and Linux LED triggers: `none`, `timer`, `heartbeat`, `default-on`, `netdev`, `phy0rx`, etc.) of all 11 Lattice `LCMXO640C` CPLD LEDs under `/sys/class/leds/pa200:*`.
 - **Identify Chassis (6s)** button (blinks `pa200:amber:ha`) and **Restore Health LEDs** button.
 - Live read-only dump of CPLD hardware registers (`/sys/kernel/pa200_cpld/regs`).

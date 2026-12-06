@@ -1,0 +1,48 @@
+#!/usr/bin/ucode
+// SPDX-License-Identifier: MIT
+// Binary-safe embedded CMDLINE: slot patcher for PA-200 Octeon ELF kernels.
+// Usage: pa200-patch-cmdline <vmlinux.elf> "<new_cmdline>"
+
+'use strict';
+
+import { open } from 'fs';
+
+const path = ARGV[0];
+const cmdline = ARGV[1];
+
+if (!path || !cmdline) {
+	warn('Usage: pa200-patch-cmdline <elf_file> "<cmdline>"\n');
+	exit(1);
+}
+
+const SLOT_SIZE = 1024;
+if (length(cmdline) >= SLOT_SIZE) {
+	warn(`ERROR: cmdline too long (${length(cmdline)} >= ${SLOT_SIZE})\n`);
+	exit(1);
+}
+
+const f = open(path, 'r+');
+if (!f) {
+	warn(`ERROR: cannot open ${path}\n`);
+	exit(1);
+}
+
+const data = f.read('all');
+const marker = 'CMDLINE:';
+const idx = index(data, marker);
+if (idx < 0) {
+	f.close();
+	warn(`ERROR: CMDLINE: marker not found in ${path}\n`);
+	exit(1);
+}
+
+const start = idx + length(marker);
+let pad = '';
+const pad_len = SLOT_SIZE - length(cmdline);
+for (let i = 0; i < pad_len; i++)
+	pad += '\x00';
+
+f.seek(start, 0);
+f.write(cmdline + pad);
+f.close();
+exit(0);

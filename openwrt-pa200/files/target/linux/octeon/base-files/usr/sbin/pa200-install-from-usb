@@ -1,0 +1,358 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 On-Device No-Disassembly SSD Installer & Stock PAN-OS Backup/Restore Tool
+# Run from live-boot (pa200-tftp-installer.elf or vmlinux-initramfs.elf) to flash /dev/sda
+# directly from a USB drive or HTTP server WITHOUT opening the PA-200 chassis.
+
+set -eu
+
+TARGET_DISK="/dev/sda"
+USB_DEV=""
+HTTP_URL=""
+RAM_ARG="auto"
+DO_BACKUP=""
+RESTORE_IMG=""
+ASSUME_YES=0
+
+usage() {
+	cat <<'EOF'
+PA-200 No-Disassembly Installer (v4.2)
+
+Usage:
+  pa200-install-from-usb [options]
+
+Options:
+  --usb <dev>           Source USB partition (e.g. /dev/sdb1). Auto-detected if omitted.
+  --url <http://...>    Download release binaries over HTTP instead of USB (e.g. http://192.168.1.100:8000)
+  --ram <4|8|auto|MB>   Kernel RAM parameter (default: auto -> mem=0)
+  --backup-panos        Save gzip-compressed backup of /dev/sda to USB /pa200-backup/ before flashing
+  --no-backup           Skip /dev/sda backup prompt
+  --restore-panos <f>   Restore a saved .img.gz backup from USB back to /dev/sda
+  --yes                 Non-interactive confirmation (skip YES-PA200 prompt)
+  -h, --help            Show this help
+
+Examples:
+  pa200-install-from-usb                           # Interactive install from USB drive
+  pa200-install-from-usb --ram auto --backup-panos # Backup stock PAN-OS to USB, then install OpenWrt
+  pa200-install-from-usb --url http://192.168.1.10:8000 --ram auto
+  pa200-install-from-usb --restore-panos /pa200-backup/panos-sda.img.gz
+EOF
+}
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--usb) shift; USB_DEV="${1:-}" ;;
+		--usb=*) USB_DEV="${1#--usb=}" ;;
+		--url) shift; HTTP_URL="${1:-}" ;;
+		--url=*) HTTP_URL="${1#--url=}" ;;
+		--ram) shift; RAM_ARG="${1:-}" ;;
+		--ram=*) RAM_ARG="${1#--ram=}" ;;
+		--backup-panos) DO_BACKUP="yes" ;;
+		--no-backup) DO_BACKUP="no" ;;
+		--restore-panos) shift; RESTORE_IMG="${1:-}" ;;
+		--restore-panos=*) RESTORE_IMG="${1#--restore-panos=}" ;;
+		--yes) ASSUME_YES=1 ;;
+		-h|--help) usage; exit 0 ;;
+		*) echo "ERROR: Unknown option: $1"; usage; exit 1 ;;
+	esac
+	shift
+done
+
+led_set() {
+	[ -w "/sys/class/leds/$1/trigger" ] && echo "$2" > "/sys/class/leds/$1/trigger" 2>/dev/null || true
+	[ -w "/sys/class/leds/$1/brightness" ] && echo "$3" > "/sys/class/leds/$1/brightness" 2>/dev/null || true
+}
+
+led_busy() {
+	led_set "pa200:green:status" "none" "0"
+	led_set "pa200:amber:status" "timer" "1"
+}
+
+led_ok() {
+	led_set "pa200:amber:status" "none" "0"
+	led_set "pa200:green:status" "default-on" "1"
+	led_set "pa200:red:alarm" "none" "0"
+}
+
+led_err() {
+	led_set "pa200:amber:status" "none" "0"
+	led_set "pa200:red:alarm" "timer" "1"
+}
+
+# Safety check: refuse to wipe /dev/sda if we are currently booted FROM /dev/sda!
+if awk '$2 == "/" && $1 ~ /^\/dev\/sda/' /proc/mounts | grep -q .; then
+	echo "ERROR: Currently booted from /dev/sda!"
+	echo "To repartition/reinstall /dev/sda safely without opening the chassis, boot into"
+	echo "live-boot RAM mode first (pa200-tftp-installer.elf via U-Boot TFTP or /boot/vmlinux-initramfs.elf)."
+	echo "For in-place upgrades while booted on /dev/sda, use 'pa200-usb-upgrade' or LuCI sysupgrade."
+	exit 1
+fi
+
+if [ ! -b "$TARGET_DISK" ]; then
+	echo "ERROR: Internal SATA SSD $TARGET_DISK not found!"
+	exit 1
+fi
+
+resolve_ram_param() {
+	local raw
+	raw="$(echo "$1" | tr 'A-Z' 'a-z')"
+	case "$raw" in
+		""|"auto"|"0")
+			RAM_DESC="Auto-detect (mem=0)"
+			MEM_PARAM="mem=0"
+			;;
+		"4"|"4g"|"4gb"|"4096"|"4096m")
+			RAM_DESC="4 GB (mem=4096M)"
+			MEM_PARAM="mem=4096M"
+			;;
+		"8"|"8g"|"8gb"|"8192"|"8192m")
+			RAM_DESC="8 GB (mem=8192M)"
+			MEM_PARAM="mem=8192M"
+			;;
+		*)
+			if echo "$raw" | grep -qE '^[0-9]+m?$'; then
+				local mb="${raw%m}"
+				RAM_DESC="${mb} MB (mem=${mb}M)"
+				MEM_PARAM="mem=${mb}M"
+			else
+				echo "ERROR: Invalid --ram value '$1'"
+				exit 1
+			fi
+			;;
+	esac
+}
+
+is_usb_block() {
+	local base="$1"
+	local link
+	link="$(readlink -f "/sys/block/$base" 2>/dev/null || true)"
+	echo "$link" | grep -q "/usb"
+}
+
+find_usb_part() {
+	for blk in /sys/block/sd*; do
+		[ -d "$blk" ] || continue
+		local bname
+		bname="$(basename "$blk")"
+		[ "$bname" = "sda" ] && continue
+		is_usb_block "$bname" || continue
+		for part in /dev/${bname}[0-9]* "/dev/${bname}"; do
+			[ -b "$part" ] || continue
+			echo "$part"
+			return 0
+		done
+	done
+	return 1
+}
+
+MNT_USB=""
+MNT_BOOT=""
+MNT_ROOT=""
+TMP_DL=""
+
+cleanup() {
+	[ -n "$MNT_BOOT" ] && umount "$MNT_BOOT" 2>/dev/null || true
+	[ -n "$MNT_ROOT" ] && umount "$MNT_ROOT" 2>/dev/null || true
+	[ -n "$MNT_USB" ] && umount "$MNT_USB" 2>/dev/null || true
+	[ -n "$MNT_BOOT" ] && rmdir "$MNT_BOOT" 2>/dev/null || true
+	[ -n "$MNT_ROOT" ] && rmdir "$MNT_ROOT" 2>/dev/null || true
+	[ -n "$MNT_USB" ] && rmdir "$MNT_USB" 2>/dev/null || true
+	[ -n "$TMP_DL" ] && rm -rf "$TMP_DL" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# Mount USB if not pure HTTP mode (or if restore/backup requested)
+if [ -z "$HTTP_URL" ] || [ -n "$RESTORE_IMG" ] || [ "$DO_BACKUP" = "yes" ]; then
+	if [ -z "$USB_DEV" ]; then
+		USB_DEV="$(find_usb_part || true)"
+	fi
+	if [ -z "$USB_DEV" ] || [ ! -b "$USB_DEV" ]; then
+		echo "ERROR: No USB storage device found (and no --url specified)."
+		echo "Plug in a FAT32/exFAT/ext4 USB flash drive prepared with 'scripts/prepare_pa200_usb.sh' and retry."
+		exit 1
+	fi
+	MNT_USB="/tmp/pa200_usb_mnt"
+	mkdir -p "$MNT_USB"
+	mount "$USB_DEV" "$MNT_USB"
+	echo "Mounted USB source: $USB_DEV -> $MNT_USB"
+fi
+
+# Mode 1: Restore Stock PAN-OS Backup from USB to /dev/sda
+if [ -n "$RESTORE_IMG" ]; then
+	SRC_IMG="$RESTORE_IMG"
+	[ -f "$SRC_IMG" ] || SRC_IMG="${MNT_USB}/${RESTORE_IMG#/}"
+	if [ ! -f "$SRC_IMG" ]; then
+		echo "ERROR: Backup image not found: $RESTORE_IMG"
+		exit 1
+	fi
+	echo "=== RESTORE STOCK PAN-OS IMAGE TO $TARGET_DISK ==="
+	echo "Source image: $SRC_IMG"
+	if [ "$ASSUME_YES" -ne 1 ]; then
+		printf "Type 'YES-RESTORE' to overwrite %s: " "$TARGET_DISK"
+		read -r ans
+		[ "$ans" = "YES-RESTORE" ] || { echo "Aborted."; exit 1; }
+	fi
+	led_busy
+	for p in ${TARGET_DISK}[0-9]*; do [ -b "$p" ] && umount "$p" 2>/dev/null || true; done
+	echo "Restoring compressed image to $TARGET_DISK (this may take several minutes)..."
+	gunzip -c "$SRC_IMG" | dd of="$TARGET_DISK" bs=4M conv=fsync
+	sync
+	led_ok
+	echo "SUCCESS! Original SSD image restored to $TARGET_DISK. Run 'reboot' now."
+	exit 0
+fi
+
+resolve_ram_param "$RAM_ARG"
+KERNEL_CMDLINE="-console=ttyS0,9600n8 root=/dev/sda2 rootfstype=ext4,ext3,ext2 rootwait ${MEM_PARAM}"
+
+# Locate source binaries (USB or HTTP)
+SRC_DIR=""
+if [ -n "$HTTP_URL" ]; then
+	TMP_DL="/tmp/pa200_http_dl"
+	mkdir -p "$TMP_DL"
+	BASE_URL="${HTTP_URL%/}"
+	echo "=== Downloading PA-200 release binaries from $BASE_URL ==="
+	curl -fSL "$BASE_URL/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf" -o "$TMP_DL/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf"
+	curl -fSL "$BASE_URL/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz" -o "$TMP_DL/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
+	curl -fSL "$BASE_URL/openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin" -o "$TMP_DL/openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin" 2>/dev/null || true
+	curl -fSL "$BASE_URL/SHA256SUMS" -o "$TMP_DL/SHA256SUMS" 2>/dev/null || true
+	SRC_DIR="$TMP_DL"
+else
+	for d in "$MNT_USB/pa200-install" "$MNT_USB/pa200-update" "$MNT_USB"; do
+		if [ -f "$d/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf" ] && [ -f "$d/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz" ]; then
+			SRC_DIR="$d"
+			break
+		fi
+	done
+fi
+
+if [ -z "$SRC_DIR" ]; then
+	echo "ERROR: Required files not found on USB (/pa200-install/ or root):"
+	echo "  - openwrt-octeon-generic-paloalto_pa200-vmlinux.elf"
+	echo "  - openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
+	exit 1
+fi
+
+KERNEL_ELF="$SRC_DIR/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf"
+ROOTFS_TGZ="$SRC_DIR/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
+INITRAMFS_ELF="$SRC_DIR/openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin"
+
+# Verify SHA256SUMS if present
+if [ -f "$SRC_DIR/SHA256SUMS" ]; then
+	echo "Verifying SHA256 checksums..."
+	for f in "$KERNEL_ELF" "$ROOTFS_TGZ" "$INITRAMFS_ELF"; do
+		[ -f "$f" ] || continue
+		bn="$(basename "$f")"
+		expected="$(awk -v fn="$bn" '$2 == fn {print $1}' "$SRC_DIR/SHA256SUMS")"
+		[ -n "$expected" ] || continue
+		actual="$(sha256sum "$f" | awk '{print $1}')"
+		if [ "$expected" != "$actual" ]; then
+			echo "ERROR: SHA256 mismatch for $bn!"
+			echo "  Expected: $expected"
+			echo "  Actual  : $actual"
+			led_err
+			exit 1
+		fi
+		echo "  OK: $bn"
+	done
+fi
+
+echo ""
+echo "================================================================"
+echo "  PA-200 No-Disassembly SSD Installer (v4.2)"
+echo "================================================================"
+echo "  Target SSD  : $TARGET_DISK"
+echo "  Source Dir  : $SRC_DIR"
+echo "  RAM Setting : $RAM_DESC"
+echo "  Cmdline     : $KERNEL_CMDLINE"
+echo "================================================================"
+
+# Optional backup of existing /dev/sda (e.g. Stock PAN-OS) to USB before wiping!
+if [ -n "$MNT_USB" ] && [ -z "$DO_BACKUP" ] && [ "$ASSUME_YES" -ne 1 ]; then
+	printf "Back up current %s (e.g. stock PAN-OS) to USB /pa200-backup/ first? [y/N]: " "$TARGET_DISK"
+	read -r bk
+	case "$bk" in y|Y|yes|YES) DO_BACKUP="yes" ;; *) DO_BACKUP="no" ;; esac
+fi
+
+if [ "$DO_BACKUP" = "yes" ] && [ -n "$MNT_USB" ]; then
+	mkdir -p "$MNT_USB/pa200-backup"
+	BK_FILE="$MNT_USB/pa200-backup/panos-sda-$(date +%Y%m%d-%H%M%S).img.gz"
+	echo "Backing up $TARGET_DISK -> $BK_FILE (gzip compressed, please wait)..."
+	led_busy
+	dd if="$TARGET_DISK" bs=4M 2>/dev/null | gzip -1 > "$BK_FILE"
+	sync
+	echo "Backup saved: $(ls -lh "$BK_FILE")"
+fi
+
+if [ "$ASSUME_YES" -ne 1 ]; then
+	echo ""
+	echo "WARNING: ALL DATA ON $TARGET_DISK WILL BE PERMANENTLY ERASED!"
+	printf "Type 'YES-PA200' to flash OpenWrt to %s: " "$TARGET_DISK"
+	read -r confirm
+	[ "$confirm" = "YES-PA200" ] || { echo "Aborted."; exit 1; }
+fi
+
+led_busy
+
+for p in ${TARGET_DISK}[0-9]*; do
+	[ -b "$p" ] && umount "$p" 2>/dev/null || true
+done
+
+echo ""
+echo "=== [1/4] Creating MBR partition table on $TARGET_DISK (512 MiB boot + ext4 rootfs) ==="
+sfdisk --wipe always "$TARGET_DISK" <<'EOF'
+label: dos
+start=2048, size=1048576, type=83, bootable
+type=83
+EOF
+sleep 2
+
+echo ""
+echo "=== [2/4] Formatting /dev/sda1 (classic ext3 boot) and /dev/sda2 (ext4 openwrt) ==="
+mkfs.ext3 -F -m 0 -b 4096 -I 128 -O ^extent,^64bit,^metadata_csum -L boot "${TARGET_DISK}1"
+mkfs.ext4 -F -L openwrt "${TARGET_DISK}2"
+
+echo ""
+echo "=== [3/4] Writing kernel & rootfs ==="
+MNT_BOOT="/tmp/pa200_boot_mnt"
+MNT_ROOT="/tmp/pa200_root_mnt"
+mkdir -p "$MNT_BOOT" "$MNT_ROOT"
+
+mount -t ext3 "${TARGET_DISK}1" "$MNT_BOOT"
+mkdir -p "$MNT_BOOT/boot"
+cp "$KERNEL_ELF" "$MNT_BOOT/boot/vmlinux.oct2-mp"
+/usr/sbin/pa200-patch-cmdline "$MNT_BOOT/boot/vmlinux.oct2-mp" "$KERNEL_CMDLINE"
+chmod 755 "$MNT_BOOT/boot/vmlinux.oct2-mp"
+
+if [ -f "$INITRAMFS_ELF" ]; then
+	INITRAMFS_KB="$(du -k "$INITRAMFS_ELF" | awk '{print $1}')"
+	BOOT_AVAIL_KB="$(df -k "$MNT_BOOT" | awk 'NR==2 {print $4}')"
+	if [ $((INITRAMFS_KB + 4096)) -lt "$BOOT_AVAIL_KB" ]; then
+		cp "$INITRAMFS_ELF" "$MNT_BOOT/boot/vmlinux-initramfs.elf"
+		/usr/sbin/pa200-patch-cmdline "$MNT_BOOT/boot/vmlinux-initramfs.elf" "$KERNEL_CMDLINE"
+		chmod 755 "$MNT_BOOT/boot/vmlinux-initramfs.elf"
+	else
+		echo "NOTE: Skipping optional vmlinux-initramfs.elf (${INITRAMFS_KB} KiB > ${BOOT_AVAIL_KB} KiB free)."
+	fi
+fi
+
+mount -t ext4 "${TARGET_DISK}2" "$MNT_ROOT"
+tar -xzpf "$ROOTFS_TGZ" -C "$MNT_ROOT"
+mkdir -p "$MNT_ROOT/boot"
+[ -e "$MNT_ROOT/sbin/init_single_core" ] || ln -s /sbin/init "$MNT_ROOT/sbin/init_single_core"
+
+sync
+
+echo ""
+echo "=== [4/4] Verification ==="
+ls -lh "$MNT_BOOT/boot/"
+strings "$MNT_BOOT/boot/vmlinux.oct2-mp" | grep -m 1 '^CMDLINE:' || true
+df -h "$MNT_BOOT" "$MNT_ROOT"
+
+cleanup
+trap - EXIT
+led_ok
+
+echo ""
+echo "SUCCESS! OpenWrt is now installed on $TARGET_DISK."
+echo "Remove the USB drive (optional) and run 'reboot' to boot OpenWrt automatically."

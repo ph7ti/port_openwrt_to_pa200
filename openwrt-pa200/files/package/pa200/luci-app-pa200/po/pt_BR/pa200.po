@@ -20,11 +20,14 @@ msgstr "NGFW e SOC ao Vivo"
 msgid "Load Balancer"
 msgstr "Balanceador de Carga"
 
+msgid "USB Provisioner"
+msgstr "Provisionamento USB"
+
 msgid "Front-Panel & CPLD"
 msgstr "Painel Frontal e CPLD"
 
-msgid "PA-200 Appliance Command Center (v4.1)"
-msgstr "Central de Controle PA-200 (v4.1)"
+msgid "PA-200 Appliance Command Center (v4.2)"
+msgstr "Central de Controle PA-200 (v4.2)"
 
 msgid "Identify Chassis"
 msgstr "Identificar Chassi"

@@ -8,6 +8,7 @@
 					"getServicesStatus",
 					"getNgfwTelemetry",
 					"getLoadBalancerStatus",
+					"getUsbStatus",
 					"runArpScan"
 				],
 				"mwan3": [
@@ -17,6 +18,7 @@
 			"uci": [
 				"pa200_fan",
 				"pa200_lb",
+				"pa200_usb",
 				"mwan3",
 				"network",
 				"firewall",
@@ -37,12 +39,14 @@
 					"identifyAppliance",
 					"setMwanPolicy",
 					"configureWan2",
-					"applyHaproxyConfig"
+					"applyHaproxyConfig",
+					"runUsbAction"
 				]
 			},
 			"uci": [
 				"pa200_fan",
-				"pa200_lb"
+				"pa200_lb",
+				"pa200_usb"
 			]
 		}
 	}

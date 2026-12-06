@@ -1,5 +1,5 @@
 #!/bin/sh
-# PA-200 Enterprise Firewall v4.1 (NGFW/SOC + LuCI) — Live Hardware & Security Dashboard
+# PA-200 Enterprise Firewall v4.2 (NGFW/SOC + LuCI) — Live Hardware & Security Dashboard
 # SPDX-License-Identifier: MIT
 
 HW="/sys/bus/i2c/devices/0-002c"
@@ -29,7 +29,7 @@ svc_state() {
 }
 
 echo "================================================================"
-echo "  Palo Alto PA-200 — Enterprise Firewall Edition (v4.1 NGFW)"
+echo "  Palo Alto PA-200 — Enterprise Firewall Edition (v4.2 NGFW)"
 echo "================================================================"
 
 # System & CPU
@@ -124,7 +124,7 @@ printf "  collectd      : %-13s | Fan Daemon   : %s\n" \
 	"$(svc_state collectd collectd)" \
 	"$(svc_state pa200-fancontrol pa200-fancontrol)"
 echo ""
-echo "[NGFW / SOC Security Suite & LuCI (v4.1)]"
+echo "[NGFW / SOC Security Suite & LuCI (v4.2)]"
 printf "  Snort 3 (IPS) : %-13s | CrowdSec     : %s\n" \
 	"$(svc_state snort snort)" \
 	"$(svc_state crowdsec crowdsec)"

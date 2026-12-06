@@ -1,0 +1,74 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Zero-Touch USB Auto-Provisioner for Palo Alto PA-200 (v4.2)
+# Only triggers if ALL 3 safety gates pass:
+#   1. UCI pa200_usb.main.auto_flash == '1'
+#   2. Explicit trigger file /pa200-update/AUTO_FLASH_YES exists on the USB partition
+#   3. Valid SHA256SUMS match for the PA-200 sysupgrade archive
+
+[ "$ACTION" = "add" ] || exit 0
+[ "$DEVTYPE" = "partition" ] || exit 0
+
+case "$DEVNAME" in
+	sda|sda*) exit 0 ;;
+	sd[b-z][0-9]*) ;;
+	*) exit 0 ;;
+esac
+
+BASE="${DEVNAME%%[0-9]*}"
+readlink -f "/sys/block/$BASE" 2>/dev/null | grep -q "/usb" || exit 0
+
+AUTO_FLASH="$(uci -q get pa200_usb.main.auto_flash || echo 1)"
+[ "$AUTO_FLASH" = "1" ] || exit 0
+
+UPDATE_DIR="$(uci -q get pa200_usb.main.update_dir || echo pa200-update)"
+TRIGGER_FILE="$(uci -q get pa200_usb.main.trigger_file || echo AUTO_FLASH_YES)"
+PRESERVE="$(uci -q get pa200_usb.main.preserve_config || echo 1)"
+
+MNT="/tmp/pa200_hotplug_usb_${DEVNAME}"
+mkdir -p "$MNT"
+mount "/dev/$DEVNAME" "$MNT" 2>/dev/null || { rmdir "$MNT" 2>/dev/null || true; exit 0; }
+
+TRIG="$MNT/$UPDATE_DIR/$TRIGGER_FILE"
+if [ ! -f "$TRIG" ]; then
+	umount "$MNT" 2>/dev/null || true
+	rmdir "$MNT" 2>/dev/null || true
+	exit 0
+fi
+
+IMG="$(ls -1 "$MNT/$UPDATE_DIR"/*paloalto_pa200*sysupgrade*.tar.gz 2>/dev/null | head -n 1 || true)"
+SUMFILE="$MNT/$UPDATE_DIR/SHA256SUMS"
+
+fail_usb() {
+	local msg="$1"
+	logger -t pa200-usb-provision "ERROR ($DEVNAME): $msg"
+	echo "$(date): $msg" >> "$MNT/$UPDATE_DIR/flash-error.log" 2>/dev/null || true
+	sync
+	umount "$MNT" 2>/dev/null || true
+	rmdir "$MNT" 2>/dev/null || true
+	echo timer > /sys/class/leds/pa200:red:alarm/trigger 2>/dev/null || true
+	exit 0
+}
+
+[ -n "$IMG" ] || fail_usb "AUTO_FLASH trigger present but no PA-200 sysupgrade image found."
+[ -f "$SUMFILE" ] || fail_usb "SHA256SUMS is mandatory for zero-touch auto-flash."
+
+BN="$(basename "$IMG")"
+EXP="$(awk -v fn="$BN" '$2 == fn {print $1}' "$SUMFILE")"
+[ -n "$EXP" ] || fail_usb "$BN not listed in SHA256SUMS."
+ACT="$(sha256sum "$IMG" | awk '{print $1}')"
+[ "$EXP" = "$ACT" ] || fail_usb "SHA256 mismatch for $BN."
+
+MODE_FLAG="--keep"
+[ "$PRESERVE" = "0" ] && MODE_FLAG="--clean"
+[ -f "$MNT/$UPDATE_DIR/CLEAN_RESET" ] && MODE_FLAG="--clean"
+
+# Rename trigger BEFORE flashing so device never boot-loops after reboot
+mv "$TRIG" "$MNT/$UPDATE_DIR/AUTO_FLASH_DONE_$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+sync
+umount "$MNT" 2>/dev/null || true
+rmdir "$MNT" 2>/dev/null || true
+
+logger -t pa200-usb-provision "Zero-touch verified $BN on /dev/$DEVNAME — starting sysupgrade ($MODE_FLAG)"
+/usr/sbin/pa200-usb-upgrade upgrade "/dev/$DEVNAME" "$MODE_FLAG" >/dev/null 2>&1 &
+exit 0

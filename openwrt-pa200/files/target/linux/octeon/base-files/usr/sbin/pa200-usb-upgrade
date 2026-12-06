@@ -1,0 +1,156 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 USB Provisioner & Offline Updater CLI (used by LuCI & hotplug)
+# Commands:
+#   pa200-usb-upgrade upgrade <dev> [--keep|--clean] [--force]
+#   pa200-usb-upgrade backup <dev>
+
+set -eu
+
+CMD="${1:-}"
+DEV="${2:-}"
+MODE="keep"
+FORCE=0
+
+shift 2 2>/dev/null || true
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--keep) MODE="keep" ;;
+		--clean) MODE="clean" ;;
+		--force) FORCE=1 ;;
+	esac
+	shift
+done
+
+is_usb_part() {
+	local d="${1#/dev/}"
+	local base="${d%%[0-9]*}"
+	[ "$base" = "sda" ] && return 1
+	[ -b "/dev/$d" ] || return 1
+	readlink -f "/sys/block/$base" 2>/dev/null | grep -q "/usb"
+}
+
+led_busy() {
+	echo none > /sys/class/leds/pa200:green:status/trigger 2>/dev/null || true
+	echo 0 > /sys/class/leds/pa200:green:status/brightness 2>/dev/null || true
+	echo timer > /sys/class/leds/pa200:amber:status/trigger 2>/dev/null || true
+	echo 150 > /sys/class/leds/pa200:amber:status/delay_on 2>/dev/null || true
+	echo 150 > /sys/class/leds/pa200:amber:status/delay_off 2>/dev/null || true
+}
+
+led_err() {
+	echo none > /sys/class/leds/pa200:amber:status/trigger 2>/dev/null || true
+	echo 0 > /sys/class/leds/pa200:amber:status/brightness 2>/dev/null || true
+	echo timer > /sys/class/leds/pa200:red:alarm/trigger 2>/dev/null || true
+}
+
+if [ -z "$CMD" ] || [ -z "$DEV" ]; then
+	echo "Usage: $0 <upgrade|backup> <usb_part> [--keep|--clean] [--force]"
+	exit 1
+fi
+
+if ! is_usb_part "$DEV"; then
+	echo "ERROR: $DEV is not a valid removable USB partition (internal SATA /dev/sda is protected)."
+	exit 1
+fi
+
+MNT="/tmp/pa200_usb_op_$$"
+OWN_MNT=0
+cleanup() {
+	if [ "$OWN_MNT" -eq 1 ]; then
+		umount "$MNT" 2>/dev/null || true
+		rmdir "$MNT" 2>/dev/null || true
+	fi
+}
+trap cleanup EXIT
+
+EXISTING_MNT="$(awk -v dev="$DEV" '$1 == dev {print $2; exit}' /proc/mounts 2>/dev/null || true)"
+if [ -n "$EXISTING_MNT" ]; then
+	MNT="$EXISTING_MNT"
+else
+	mkdir -p "$MNT"
+	mount "$DEV" "$MNT"
+	OWN_MNT=1
+fi
+
+UPDATE_DIR="$(uci -q get pa200_usb.main.update_dir || echo pa200-update)"
+REQ_SHA="$(uci -q get pa200_usb.main.require_sha256 || echo 1)"
+
+case "$CMD" in
+	backup)
+		mkdir -p "$MNT/pa200-backup"
+		HOST="$(uci -q get system.@system[0].hostname || echo pa200)"
+		OUT="$MNT/pa200-backup/openwrt-config-${HOST}-$(date +%Y%m%d-%H%M%S).tar.gz"
+		sysupgrade -b "$OUT"
+		sync
+		echo "BACKUP_OK:$OUT"
+		;;
+
+	upgrade)
+		IMG=""
+		SUMFILE=""
+		for dir in "$MNT/$UPDATE_DIR" "$MNT/pa200-install" "$MNT"; do
+			[ -d "$dir" ] || continue
+			cand="$(ls -1 "$dir"/*paloalto_pa200*sysupgrade*.tar.gz 2>/dev/null | head -n 1 || true)"
+			if [ -n "$cand" ]; then
+				IMG="$cand"
+				[ -f "$dir/SHA256SUMS" ] && SUMFILE="$dir/SHA256SUMS"
+				break
+			fi
+		done
+
+		if [ -z "$IMG" ]; then
+			echo "ERROR: No PA-200 sysupgrade image found on $DEV (checked /$UPDATE_DIR/ and root)."
+			exit 1
+		fi
+
+		BN="$(basename "$IMG")"
+		if [ -n "$SUMFILE" ]; then
+			EXP="$(awk -v fn="$BN" '$2 == fn {print $1}' "$SUMFILE")"
+			if [ -n "$EXP" ]; then
+				ACT="$(sha256sum "$IMG" | awk '{print $1}')"
+				if [ "$EXP" != "$ACT" ]; then
+					led_err
+					echo "ERROR: SHA256 mismatch for $BN (expected $EXP, got $ACT)"
+					exit 1
+				fi
+			elif [ "$REQ_SHA" = "1" ] && [ "$FORCE" -ne 1 ]; then
+				echo "ERROR: $BN not listed in SHA256SUMS (use --force to override)."
+				exit 1
+			fi
+		elif [ "$REQ_SHA" = "1" ] && [ "$FORCE" -ne 1 ]; then
+			echo "ERROR: SHA256SUMS missing and require_sha256=1 (use --force to override)."
+			exit 1
+		fi
+
+		TMP_IMG="/tmp/pa200-usb-sysupgrade.tar.gz"
+		cp "$IMG" "$TMP_IMG"
+		sync
+
+		# Verify archive is accepted by OpenWrt sysupgrade before detaching
+		if ! sysupgrade -T "$TMP_IMG" >/dev/null 2>&1; then
+			rm -f "$TMP_IMG"
+			led_err
+			echo "ERROR: sysupgrade image validation (-T) failed for $BN."
+			exit 1
+		fi
+
+		# Unmount USB cleanly before flashing
+		cleanup
+		trap - EXIT
+
+		led_busy
+		logger -t pa200-usb-upgrade "Starting USB sysupgrade ($MODE) from $DEV ($BN)"
+		if [ "$MODE" = "clean" ]; then
+			( sleep 2; sysupgrade -n "$TMP_IMG" ) >/dev/null 2>&1 &
+		else
+			( sleep 2; sysupgrade "$TMP_IMG" ) >/dev/null 2>&1 &
+		fi
+		echo "UPGRADE_STARTED:$BN:$MODE"
+		;;
+
+	*)
+		echo "ERROR: Unknown command: $CMD"
+		exit 1
+		;;
+esac

@@ -1053,6 +1053,187 @@ const methods = {
 
 			return { ok: true, enabled, active_pools };
 		}
+	},
+
+	getUsbStatus: {
+		call: function() {
+			const uci = cursor();
+			uci.load('pa200_usb');
+			const cfg = uci.get_all('pa200_usb', 'main') ?? {};
+			const update_dir = cfg.update_dir ?? 'pa200-update';
+			const trigger_file = cfg.trigger_file ?? 'AUTO_FLASH_YES';
+
+			// Map existing mounts from /proc/mounts
+			const mounts = {};
+			const mraw = read_str('/proc/mounts') ?? '';
+			for (let line in split(mraw, '\n')) {
+				let f = split(line, /\s+/);
+				if (length(f) >= 2 && substr(f[0], 0, 5) == '/dev/')
+					mounts[f[0]] = f[1];
+			}
+
+			const devices = [];
+			const blks = lsdir('/sys/block') ?? [];
+			sort(blks);
+			for (let b in blks) {
+				if (!match(b, /^sd[b-z]$/)) continue;
+				let link = readlink(`/sys/block/${b}`) ?? '';
+				if (index(link, '/usb') < 0) continue;
+
+				let vendor = read_str(`/sys/block/${b}/device/vendor`) ?? 'USB';
+				let model = read_str(`/sys/block/${b}/device/model`) ?? 'Storage';
+				let sectors = read_int(`/sys/block/${b}/size`) ?? 0;
+				let size_mb = int((sectors * 512) / (1024 * 1024));
+
+				// Find partitions under /sys/block/<b>
+				let parts = [];
+				for (let ent in (lsdir(`/sys/block/${b}`) ?? [])) {
+					if (match(ent, regexp(`^${b}[0-9]+$`)))
+						push(parts, ent);
+				}
+				sort(parts);
+				if (!length(parts))
+					parts = [b];
+
+				for (let part in parts) {
+					let dev = `/dev/${part}`;
+					let mnt = mounts[dev] ?? null;
+					let temp_mnt = false;
+					if (!mnt) {
+						let tdir = `/tmp/pa200_usb_scan_${part}`;
+						run_cmd(`mkdir -p ${shellquote(tdir)} && mount -o ro ${shellquote(dev)} ${shellquote(tdir)} 2>/dev/null`);
+						// verify mounted
+						let check_m = read_str('/proc/mounts') ?? '';
+						if (index(check_m, ` ${tdir} `) >= 0) {
+							mnt = tdir;
+							temp_mnt = true;
+						} else {
+							run_cmd(`rmdir ${shellquote(tdir)} 2>/dev/null`);
+						}
+					}
+
+					let sysupgrade_file = null;
+					let has_sha256 = false;
+					let has_auto_trigger = false;
+					let install_ready = false;
+					let backups = [];
+
+					if (mnt) {
+						for (let sub in [`${mnt}/${update_dir}`, `${mnt}/pa200-install`, mnt]) {
+							let files = lsdir(sub);
+							if (!files) continue;
+							for (let fn in files) {
+								if (!sysupgrade_file && match(fn, /paloalto_pa200.*sysupgrade.*\.tar\.gz$/)) {
+									sysupgrade_file = fn;
+									if (access(`${sub}/SHA256SUMS`)) has_sha256 = true;
+								}
+							}
+							if (access(`${sub}/${trigger_file}`))
+								has_auto_trigger = true;
+							if (access(`${sub}/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf`) &&
+							    access(`${sub}/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz`))
+								install_ready = true;
+						}
+						let bk_files = lsdir(`${mnt}/pa200-backup`) ?? [];
+						sort(bk_files);
+						for (let bf in bk_files) {
+							if (match(bf, /\.(tar\.gz|img\.gz)$/))
+								push(backups, bf);
+						}
+						if (temp_mnt) {
+							run_cmd(`umount ${shellquote(mnt)} 2>/dev/null; rmdir ${shellquote(mnt)} 2>/dev/null`);
+						}
+					}
+
+					push(devices, {
+						device: dev,
+						disk: b,
+						vendor,
+						model,
+						size_mb,
+						mounted: !temp_mnt && mnt != null,
+						sysupgrade_file,
+						has_sha256,
+						has_auto_trigger,
+						install_ready,
+						backups
+					});
+				}
+			}
+
+			return {
+				config: {
+					auto_flash: (cfg.auto_flash ?? '1') == '1',
+					preserve_config: (cfg.preserve_config ?? '1') == '1',
+					require_sha256: (cfg.require_sha256 ?? '1') == '1',
+					update_dir,
+					trigger_file
+				},
+				devices
+			};
+		}
+	},
+
+	runUsbAction: {
+		args: { device: '/dev/sdb1', action: 'verify' },
+		call: function(req) {
+			const dev = req.args?.device ?? '';
+			const action = req.args?.action ?? '';
+
+			if (!match(dev, /^\/dev\/sd[b-z][0-9]*$/))
+				return { ok: false, error: 'Invalid USB device (internal SATA /dev/sda is protected)' };
+
+			const valid = { verify: 1, upgrade_keep: 1, upgrade_clean: 1, backup: 1 };
+			if (!valid[action])
+				return { ok: false, error: 'Invalid USB action' };
+
+			if (action == 'verify') {
+				const uci = cursor();
+				uci.load('pa200_usb');
+				const update_dir = uci.get('pa200_usb', 'main', 'update_dir') ?? 'pa200-update';
+				const out = trim(run_cmd(`
+					MNT="/tmp/pa200_usb_chk_$$"
+					OWN=0
+					EX=$(awk -v d=${shellquote(dev)} '$1==d{print $2;exit}' /proc/mounts)
+					if [ -n "$EX" ]; then MNT="$EX"; else mkdir -p "$MNT" && mount -o ro ${shellquote(dev)} "$MNT" 2>/dev/null && OWN=1; fi
+					RES="ERR:No sysupgrade archive found"
+					for d in "$MNT/${update_dir}" "$MNT/pa200-install" "$MNT"; do
+						f=$(ls -1 "$d"/*paloalto_pa200*sysupgrade*.tar.gz 2>/dev/null | head -n 1)
+						if [ -n "$f" ]; then
+							bn=$(basename "$f")
+							if [ -f "$d/SHA256SUMS" ]; then
+								exp=$(awk -v fn="$bn" '$2==fn{print $1}' "$d/SHA256SUMS")
+								act=$(sha256sum "$f" | awk '{print $1}')
+								if [ -n "$exp" ] && [ "$exp" = "$act" ]; then RES="OK:$bn:$act"; else RES="BAD:$bn:$exp:$act"; fi
+							else
+								RES="NOSUM:$bn"
+							fi
+							break
+						fi
+					done
+					[ "$OWN" = "1" ] && { umount "$MNT" 2>/dev/null; rmdir "$MNT" 2>/dev/null; }
+					echo "$RES"
+				`));
+				if (substr(out, 0, 3) == 'OK:')
+					return { ok: true, valid: true, message: 'SHA256 verified: ' + substr(out, 3) };
+				if (substr(out, 0, 6) == 'NOSUM:')
+					return { ok: true, valid: false, message: 'No SHA256SUMS found for ' + substr(out, 6) };
+				return { ok: false, valid: false, error: out };
+			}
+
+			if (action == 'backup') {
+				const out = trim(run_cmd(`/usr/sbin/pa200-usb-upgrade backup ${shellquote(dev)} 2>&1`));
+				if (index(out, 'BACKUP_OK:') >= 0)
+					return { ok: true, message: out };
+				return { ok: false, error: out || 'Backup failed' };
+			}
+
+			const flag = action == 'upgrade_clean' ? '--clean' : '--keep';
+			const out = trim(run_cmd(`/usr/sbin/pa200-usb-upgrade upgrade ${shellquote(dev)} ${flag} 2>&1`));
+			if (index(out, 'UPGRADE_STARTED:') >= 0)
+				return { ok: true, message: out };
+			return { ok: false, error: out || 'Upgrade failed' };
+		}
 	}
 };
 

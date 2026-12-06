@@ -1,0 +1,6 @@
+config usb 'main'
+	option auto_flash '1'
+	option preserve_config '1'
+	option require_sha256 '1'
+	option update_dir 'pa200-update'
+	option trigger_file 'AUTO_FLASH_YES'

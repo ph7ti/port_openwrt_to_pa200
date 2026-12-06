@@ -20,6 +20,9 @@ msgstr "NGFW / SOC ライブ"
 msgid "Load Balancer"
 msgstr "ロードバランサー"
 
+msgid "USB Provisioner"
+msgstr "USB プロビジョニング"
+
 msgid "Front-Panel & CPLD"
 msgstr "フロントパネル・CPLD"
 

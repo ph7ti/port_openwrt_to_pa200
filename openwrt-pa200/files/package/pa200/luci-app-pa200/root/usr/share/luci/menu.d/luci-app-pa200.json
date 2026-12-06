@@ -46,9 +46,18 @@
 		}
 	},
 
+	"admin/pa200/usb": {
+		"title": "USB Provisioner",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "pa200/usb"
+		}
+	},
+
 	"admin/pa200/leds": {
 		"title": "Front-Panel & CPLD",
-		"order": 5,
+		"order": 6,
 		"action": {
 			"type": "view",
 			"path": "pa200/leds"

@@ -97,6 +97,7 @@ package_release() {
   local sysupgrade="$bin_dir/openwrt-octeon-generic-paloalto_pa200-ext4-sysupgrade.tar.gz"
   local rootfs="$bin_dir/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
   local initramfs="$bin_dir/openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin"
+  local tftp_installer="$bin_dir/openwrt-octeon-generic-paloalto_pa200-tftp-installer.elf"
   local manifest="$bin_dir/openwrt-octeon-generic-paloalto_pa200.manifest"
 
   if [[ ! -f "$sysupgrade" || ! -f "$rootfs" ]]; then
@@ -115,6 +116,7 @@ package_release() {
   cp "$rootfs" "$RELEASE_DIR/"
   cp "$sysupgrade" "$RELEASE_DIR/"
   [[ -f "$initramfs" ]] && cp "$initramfs" "$RELEASE_DIR/"
+  [[ -f "$tftp_installer" ]] && cp "$tftp_installer" "$RELEASE_DIR/"
   [[ -f "$manifest" ]] && cp "$manifest" "$RELEASE_DIR/"
 
   (cd "$RELEASE_DIR" && sha256sum openwrt-octeon-generic-paloalto_pa200-* > SHA256SUMS)
