@@ -43,6 +43,13 @@ done
 # Prepare LXC storage directory and enable lxc-auto, swapfile init & auto-attach LAN-only Web Terminal (ttyd)
 mkdir -p /srv/lxc
 [ -x /etc/init.d/lxc-auto ] && /etc/init.d/lxc-auto enable 2>/dev/null || true
+if [ -f /etc/config/fstab ] && ! uci -q get fstab.pa200_swapfile >/dev/null 2>&1; then
+	uci -q set fstab.pa200_swapfile='swap'
+	uci -q set fstab.pa200_swapfile.device='/swapfile'
+	uci -q set fstab.pa200_swapfile.enabled='0'
+	uci -q set fstab.pa200_swapfile.size_mb='1024'
+	uci -q commit fstab
+fi
 [ -x /etc/init.d/pa200-swapfile ] && /etc/init.d/pa200-swapfile enable 2>/dev/null || true
 if [ -f /etc/config/ttyd ]; then
 	uci -q set ttyd.@ttyd[0].interface='@lan'

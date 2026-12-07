@@ -37,6 +37,35 @@ case "$CMD" in
 		fi
 		;;
 
+	bg-sync)
+		ENABLED="$(uci -q get fstab.pa200_swapfile.enabled || echo 0)"
+		SIZE_MB="$(uci -q get fstab.pa200_swapfile.size_mb || echo 1024)"
+		LOCK_FILE="/tmp/pa200-swapfile.lock"
+		STATE_FILE="/tmp/pa200-swapfile.state"
+		LOG_FILE="/tmp/pa200-swapfile.log"
+
+		# If already running, skip duplicate launch (latest UCI values will be picked up)
+		if [ -f "$LOCK_FILE" ]; then
+			OLD_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
+			if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+				exit 0
+			fi
+		fi
+
+		echo "running:${ENABLED}:${SIZE_MB}" > "$STATE_FILE"
+		echo "Background swapfile update started (enabled=${ENABLED}, size=${SIZE_MB} MB)..." > "$LOG_FILE"
+		sh -c '
+			echo $$ > "$3"
+			if /usr/sbin/pa200-swapfile apply "$1" "$2" > "$5" 2>&1; then
+				echo "done:$1:$2" > "$4"
+			else
+				echo "error:$1:$2" > "$4"
+			fi
+			rm -f "$3"
+		' _ "$ENABLED" "$SIZE_MB" "$LOCK_FILE" "$STATE_FILE" "$LOG_FILE" </dev/null >/dev/null 2>&1 &
+		exit 0
+		;;
+
 	apply)
 		ENABLED="${2:-0}"
 		SIZE_MB="${3:-1024}"
@@ -61,7 +90,8 @@ case "$CMD" in
 		fi
 
 		CUR_BYTES=0
-		[ -f "$SWAPFILE" ] && CUR_BYTES="$(wc -c < "$SWAPFILE" 2>/dev/null || echo 0)"
+		[ -f "$SWAPFILE" ] && CUR_BYTES="$(ls -l "$SWAPFILE" 2>/dev/null | awk '{print $5}')"
+		CUR_BYTES="${CUR_BYTES:-0}"
 		CUR_MB=$(( (CUR_BYTES + 524288) / 1048576 ))
 
 		AVAIL_KB="$(df -k / | awk 'NR==2 {print $4}')"
@@ -85,7 +115,7 @@ case "$CMD" in
 				swapoff "$SWAPFILE"
 			fi
 			rm -f "$SWAPFILE"
-			dd if=/dev/zero of="$SWAPFILE" bs=1M count="$SIZE_MB" >/dev/null 2>&1
+			nice -n 15 dd if=/dev/zero of="$SWAPFILE" bs=1M count="$SIZE_MB" >/dev/null 2>&1
 			chmod 600 "$SWAPFILE"
 			mkswap "$SWAPFILE"
 			swapon "$SWAPFILE"

@@ -1,8 +1,8 @@
-# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW, LuCI & LXC Edition (v5.0.1)
+# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW, LuCI & LXC Edition (v5.0.2)
 
 > **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
 
-[![Project Version](https://img.shields.io/badge/Project-v5.0.1%20LXC%20%2B%20NGFW%20%2B%20LuCI-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v5.0.1)
+[![Project Version](https://img.shields.io/badge/Project-v5.0.2%20LXC%20%2B%20NGFW%20%2B%20LuCI-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v5.0.2)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
 [![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)

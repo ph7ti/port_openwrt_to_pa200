@@ -5,9 +5,10 @@
 'require uci';
 'require rpc';
 'require form';
+'require poll';
 'require dom';
 
-var callBlockDevices, callMountPoints, callBlockDetect, callSwapfileStatus, callConfigureSwapfile;
+var callBlockDevices, callMountPoints, callBlockDetect, callSwapfileStatus;
 
 callBlockDevices = rpc.declare({
 	object: 'luci',
@@ -30,13 +31,6 @@ callBlockDetect = rpc.declare({
 callSwapfileStatus = rpc.declare({
 	object: 'luci.pa200',
 	method: 'getSwapfileStatus',
-	expect: {}
-});
-
-callConfigureSwapfile = rpc.declare({
-	object: 'luci.pa200',
-	method: 'configureSwapfile',
-	params: ['enabled', 'size_mb'],
 	expect: {}
 });
 
@@ -334,153 +328,90 @@ return view.extend({
 		o.textvalue = function(section_id) { return this.cfgvalue(section_id) || 'defaults' };
 		o.placeholder = 'defaults';
 
-		// Build PA-200 Swapfile Section (replaces raw block-device SWAP selection)
-		var swapStatusLine = E('div', { 'style': 'margin-bottom:0.75rem;' });
-		var swapFeedback = E('div', {});
-		var swapEnabledChk = E('input', { 'type': 'checkbox' });
-		swapEnabledChk.checked = !!(initSwap.enabled || initSwap.active);
+		// Native PA-200 Swapfile Section (applied asynchronously in background on standard Save & Apply)
+		var maxSafeMb = Math.min(8192, initSwap.max_safe_mb || 8192);
+		var swapStatusBox = E('div', {});
 
-		var swapSizeIn = E('input', {
-			'type': 'number',
-			'class': 'cbi-input-text',
-			'min': '64',
-			'max': String(Math.min(8192, initSwap.max_safe_mb || 8192)),
-			'step': '64',
-			'value': String(initSwap.configured_mb || 1024),
-			'style': 'width:10rem;'
-		});
-
-		var swapApplyBtn = E('button', {
-			'class': 'btn cbi-button cbi-button-apply',
-			'type': 'button'
-		}, _('Apply Swapfile'));
-
-		var swapPollTimer = null;
-
-		function renderSwapStatus(st) {
+		function updateSwapStatusBox(st) {
 			st = st || {};
 			var maxSafe = Math.min(8192, st.max_safe_mb || 8192);
-			swapSizeIn.max = String(maxSafe);
+			var lines = [];
 
-			var statusText;
 			if (st.busy) {
-				statusText = _('Applying swapfile changes...');
+				lines.push(E('div', { 'class': 'alert-message', 'style': 'margin:0 0 0.4rem 0;' },
+					_('Applying swapfile changes in the background... You may navigate freely to other pages.')));
 			} else if (st.active) {
-				statusText = _('Active: ') + (st.active_size_mb || st.file_size_mb) + ' MB (' + (st.active_used_mb || 0) + ' MB ' + _('used') + ') · ' + (st.path || '/swapfile');
+				lines.push(E('div', {}, [
+					E('strong', {}, _('Active: ')),
+					(st.active_size_mb || st.file_size_mb) + ' MB (' + (st.active_used_mb || 0) + ' MB ' + _('used') + ') · ' + (st.path || '/swapfile')
+				]));
 			} else {
-				statusText = _('Disabled (no active swapfile)');
+				lines.push(E('div', {}, [
+					E('strong', {}, _('Disabled')),
+					' (' + _('no active swapfile') + ')'
+				]));
 			}
 
-			dom.content(swapStatusLine, [
-				E('strong', {}, _('Current Status: ')),
-				E('span', {}, statusText),
-				E('div', { 'class': 'cbi-value-description', 'style': 'margin-top:0.2rem;' },
-					_('Available space on root SSD (/): ') + (st.disk_avail_mb || 0) + ' MB · ' +
-					_('Maximum safe swapfile size: ') + maxSafe + ' MB')
-			]);
-		}
-
-		function stopSwapPoll() {
-			if (swapPollTimer) {
-				window.clearInterval(swapPollTimer);
-				swapPollTimer = null;
+			if (!st.busy && st.state && String(st.state).indexOf('error:') === 0 && st.log) {
+				lines.push(E('div', { 'class': 'alert-message warning', 'style': 'margin:0.4rem 0 0 0;' }, st.log));
 			}
+
+			lines.push(E('div', { 'class': 'cbi-value-description', 'style': 'margin-top:0.25rem;' },
+				_('Available space on root SSD (/): ') + (st.disk_avail_mb || 0) + ' MB · ' +
+				_('Maximum safe swapfile size: ') + maxSafe + ' MB'));
+
+			dom.content(swapStatusBox, lines);
 		}
 
-		function pollSwap() {
-			stopSwapPoll();
-			swapPollTimer = window.setInterval(function() {
-				callSwapfileStatus().then(function(st) {
-					renderSwapStatus(st);
-					if (st && st.busy) return;
-					stopSwapPoll();
-					swapApplyBtn.disabled = false;
-					var msg = (st && st.log) ? st.log.trim() : '';
-					if (st && String(st.state || '').indexOf('done:') === 0) {
-						dom.content(swapFeedback, E('div', { 'class': 'alert-message' }, msg || _('Swapfile updated successfully.')));
-						ui.addNotification(null, E('p', {}, msg || _('Swapfile updated successfully.')), 'info');
-					} else if (st && String(st.state || '').indexOf('error:') === 0) {
-						dom.content(swapFeedback, E('div', { 'class': 'alert-message warning' }, msg || _('Swapfile configuration failed.')));
-						ui.addNotification(null, E('p', {}, msg || _('Swapfile configuration failed.')), 'error');
-					}
-				}).catch(function() {});
-			}, 1500);
+		updateSwapStatusBox(initSwap);
+
+		s = m.section(form.NamedSection, 'pa200_swapfile', 'swap', _('SWAP (Swapfile)'),
+			_('SWAP is managed safely via a persistent swapfile (/swapfile) on the internal SSD instead of formatting a raw block device. Define the size below and click Save & Apply — creation runs automatically in the background without blocking navigation.'));
+		s.anonymous = false;
+		s.addremove = false;
+		s.cfgsections = function() { return ['pa200_swapfile']; };
+
+		function ensureSwapSection(section_id) {
+			if (!uci.get('fstab', section_id))
+				uci.add('fstab', 'swap', section_id);
+			uci.set('fstab', section_id, 'device', '/swapfile');
 		}
 
-		swapApplyBtn.addEventListener('click', function() {
-			var en = swapEnabledChk.checked ? 1 : 0;
-			var sz = parseInt(swapSizeIn.value, 10) || 1024;
-			swapApplyBtn.disabled = true;
-			dom.content(swapFeedback, E('div', { 'class': 'alert-message' },
-				en ? (_('Allocating and activating ') + sz + ' MB /swapfile...') : _('Disabling and removing /swapfile...')));
+		o = s.option(form.DummyValue, '_swap_status', _('Swapfile Status'));
+		o.renderWidget = function() {
+			return swapStatusBox;
+		};
 
-			callConfigureSwapfile(en, sz).then(function(res) {
-				if (res && res.ok) {
-					pollSwap();
-				} else {
-					swapApplyBtn.disabled = false;
-					var err = (res && res.error) || _('Failed to configure swapfile.');
-					dom.content(swapFeedback, E('div', { 'class': 'alert-message warning' }, err));
-					ui.addNotification(null, E('p', {}, err), 'error');
-				}
-			}).catch(function(err) {
-				swapApplyBtn.disabled = false;
-				dom.content(swapFeedback, E('div', { 'class': 'alert-message warning' }, String(err)));
+		o = s.option(form.Flag, 'enabled', _('Enable Swapfile'),
+			_('Create and automatically activate /swapfile in the background on Save & Apply and on every boot.'));
+		o.default = '0';
+		o.rmempty = false;
+		o.write = function(section_id, value) {
+			ensureSwapSection(section_id);
+			return form.Flag.prototype.write.call(this, section_id, value);
+		};
+
+		o = s.option(form.Value, 'size_mb', _('Swapfile Size (MB)'),
+			_('Allowed range: 64 MB to %d MB (always preserves at least 512 MB free on /).').format(maxSafeMb));
+		o.datatype = 'range(64,' + Math.max(64, maxSafeMb) + ')';
+		o.default = '1024';
+		o.placeholder = '1024';
+		o.rmempty = false;
+		o.value('512', '512 MB');
+		o.value('1024', '1024 MB (1 GB)');
+		o.value('2048', '2048 MB (2 GB)');
+		o.value('4096', '4096 MB (4 GB)');
+		o.write = function(section_id, value) {
+			ensureSwapSection(section_id);
+			return form.Value.prototype.write.call(this, section_id, value);
+		};
+
+		poll.add(function() {
+			return L.resolveDefault(callSwapfileStatus(), null).then(function(st) {
+				if (st) updateSwapStatusBox(st);
 			});
-		});
+		}, 3);
 
-		var presetBtns = [512, 1024, 2048, 4096].map(function(mb) {
-			return E('button', {
-				'type': 'button',
-				'class': 'btn cbi-button',
-				'style': 'margin-left:0.35rem;',
-				'click': function() {
-					swapEnabledChk.checked = true;
-					swapSizeIn.value = String(mb);
-				}
-			}, mb >= 1024 ? (mb / 1024) + ' GB' : mb + ' MB');
-		});
-
-		var swapSection = E('div', { 'class': 'cbi-section', 'id': 'pa200-swapfile-section' }, [
-			E('h3', {}, _('SWAP (Swapfile)')),
-			E('div', { 'class': 'cbi-section-descr' },
-				_('SWAP is managed safely via a persistent swapfile (/swapfile) on the internal SSD instead of formatting a raw block device. Define only whether SWAP is enabled and the desired size in MB.')),
-			E('div', { 'class': 'cbi-section-node' }, [
-				E('div', { 'class': 'cbi-value' }, [
-					E('label', { 'class': 'cbi-value-title' }, _('Swapfile Status')),
-					E('div', { 'class': 'cbi-value-field' }, [swapStatusLine, swapFeedback])
-				]),
-				E('div', { 'class': 'cbi-value' }, [
-					E('label', { 'class': 'cbi-value-title' }, _('Enable Swapfile')),
-					E('div', { 'class': 'cbi-value-field' }, [
-						E('label', {}, [swapEnabledChk, ' ', _('Create and automatically activate /swapfile on boot')])
-					])
-				]),
-				E('div', { 'class': 'cbi-value' }, [
-					E('label', { 'class': 'cbi-value-title' }, _('Swapfile Size (MB)')),
-					E('div', { 'class': 'cbi-value-field' }, [
-						swapSizeIn,
-						E('span', { 'style': 'margin-left:0.35rem;' }, 'MB')
-					].concat(presetBtns).concat([
-						E('div', { 'class': 'cbi-value-description' }, _('Allowed range: 64 MB to 8192 MB (always preserves at least 512 MB free on /).'))
-					]))
-				]),
-				E('div', { 'class': 'cbi-value' }, [
-					E('label', { 'class': 'cbi-value-title' }, ''),
-					E('div', { 'class': 'cbi-value-field' }, [swapApplyBtn])
-				])
-			])
-		]);
-
-		renderSwapStatus(initSwap);
-		if (initSwap.busy) {
-			swapApplyBtn.disabled = true;
-			pollSwap();
-		}
-
-		return m.render().then(function(mapEl) {
-			mapEl.appendChild(swapSection);
-			return mapEl;
-		});
+		return m.render();
 	}
 });

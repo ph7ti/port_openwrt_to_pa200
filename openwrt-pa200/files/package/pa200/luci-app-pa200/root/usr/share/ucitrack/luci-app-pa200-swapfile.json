@@ -1,0 +1,4 @@
+{
+	"config": "fstab",
+	"init": "pa200-swapfile"
+}

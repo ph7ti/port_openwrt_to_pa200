@@ -314,7 +314,7 @@ return view.extend({
 		root.appendChild(E('link', { 'rel': 'stylesheet', 'href': L.resource('pa200/pa200.css') }));
 		root.appendChild(E('div', { 'class': 'pa200-header-bar' }, [
 			E('div', { 'class': 'pa200-title-block' }, [
-				E('h2', {}, _('PA-200 LXC Containers (v5.0.1)')),
+				E('h2', {}, _('PA-200 LXC Containers (v5.0.2)')),
 				E('div', { 'class': 'pa200-subtitle' }, _('Native MIPS64 Big-Endian + MIPS32 O32 container host on Cavium CN6320'))
 			]),
 			E('div', { 'class': 'pa200-actions-bar' }, [
