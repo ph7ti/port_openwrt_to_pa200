@@ -8,7 +8,7 @@ LUCI_DESCRIPTION:=Dark mode variant of the LuCI Material theme with high-contras
 LUCI_DEPENDS:=+luci-theme-material
 LUCI_PKGARCH:=all
 
-PKG_VERSION:=4.1.0
+PKG_VERSION:=4.1.1
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=PA-200 OpenWrt Contributors

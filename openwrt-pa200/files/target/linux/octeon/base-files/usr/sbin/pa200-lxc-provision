@@ -17,6 +17,7 @@ ARCH=""
 BRIDGE="br-lan"
 IP_CFG="dhcp"
 GW_CFG="192.168.1.1"
+DNS_CFG=""
 RAM_LIMIT="512M"
 CPUS="0-1"
 AUTOSTART="0"
@@ -34,6 +35,7 @@ Options:
   --bridge <br-lan>     Host bridge for veth eth0 (default: br-lan)
   --ip <dhcp|CIDR>      IPv4 config: 'dhcp' or static CIDR (e.g. 192.168.1.210/24)
   --gw <ip>             Default gateway when static IP is used (default: 192.168.1.1)
+  --dns <ip[,ip2]>      DNS server(s), separate from gateway (e.g. 1.1.1.1 or 1.1.1.1,8.8.8.8)
   --ram <size>          cgroup2 memory limit (e.g. 256M, 512M, 1024M, 2048M)
   --cpus <0-1|0|1>      CPU affinity (default: 0-1)
   --autostart <0|1>     Auto-start on boot via lxc-auto (default: 0)
@@ -50,6 +52,7 @@ while [ $# -gt 0 ]; do
 		--bridge) shift; BRIDGE="${1:-}" ;;
 		--ip) shift; IP_CFG="${1:-}" ;;
 		--gw) shift; GW_CFG="${1:-}" ;;
+		--dns) shift; DNS_CFG="${1:-}" ;;
 		--ram) shift; RAM_LIMIT="${1:-}" ;;
 		--cpus) shift; CPUS="${1:-}" ;;
 		--autostart) shift; AUTOSTART="${1:-0}" ;;
@@ -109,7 +112,28 @@ log() {
 mkdir -p "$LXC_PATH/$NAME/rootfs"
 
 log "=== Provisioning LXC Container '$NAME' (distro=$DISTRO, arch=$ARCH) ==="
-log "Network: bridge=$BRIDGE ip=$IP_CFG gw=$GW_CFG | RAM=$RAM_LIMIT | CPUs=$CPUS"
+# Normalize DNS list (comma/space separated); if omitted on static IP, fall back to gateway
+DNS_LIST="$(echo "$DNS_CFG" | tr ',' ' ' | xargs 2>/dev/null || true)"
+if [ -z "$DNS_LIST" ] && [ "$IP_CFG" != "dhcp" ]; then
+	DNS_LIST="$GW_CFG"
+fi
+log "Network: bridge=$BRIDGE ip=$IP_CFG gw=$GW_CFG dns=${DNS_LIST:-dhcp} | RAM=$RAM_LIMIT | CPUs=$CPUS"
+
+write_resolv_conf() {
+	local target="$1"
+	local list="$2"
+	mkdir -p "$(dirname "$target")"
+	: > "$target"
+	if [ -n "$list" ]; then
+		for ns in $list; do
+			echo "nameserver $ns" >> "$target"
+		done
+	elif [ -f /etc/resolv.conf ]; then
+		cp /etc/resolv.conf "$target" 2>/dev/null || echo "nameserver 1.1.1.1" > "$target"
+	else
+		echo "nameserver 1.1.1.1" > "$target"
+	fi
+}
 
 download_or_copy() {
 	local src="$1"
@@ -153,6 +177,12 @@ config interface 'lan'
 	option device 'eth0'
 	option proto 'dhcp'
 EOF
+			if [ -n "$DNS_LIST" ]; then
+				echo "	option peerdns '0'" >> "$ROOTFS/etc/config/network"
+				for ns in $DNS_LIST; do
+					echo "	list dns '${ns}'" >> "$ROOTFS/etc/config/network"
+				done
+			fi
 		else
 			IP_ONLY="${IP_CFG%%/*}"
 			cat > "$ROOTFS/etc/config/network" <<EOF
@@ -168,9 +198,12 @@ config interface 'lan'
 	option ipaddr '${IP_ONLY}'
 	option netmask '255.255.255.0'
 	option gateway '${GW_CFG}'
-	option dns '${GW_CFG}'
 EOF
+			for ns in ${DNS_LIST:-$GW_CFG}; do
+				echo "	list dns '${ns}'" >> "$ROOTFS/etc/config/network"
+			done
 		fi
+		write_resolv_conf "$ROOTFS/etc/resolv.conf" "$DNS_LIST"
 		;;
 
 	gentoo)
@@ -192,15 +225,18 @@ EOF
 		tar -xpf "$TMP_TAR" -C "$ROOTFS" --xattrs-include='*.*' --numeric-owner
 		rm -f "$TMP_TAR"
 
-		cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || echo "nameserver $GW_CFG" > "$ROOTFS/etc/resolv.conf"
+		write_resolv_conf "$ROOTFS/etc/resolv.conf" "$DNS_LIST"
 		mkdir -p "$ROOTFS/etc/conf.d"
 		if [ "$IP_CFG" = "dhcp" ]; then
 			echo 'config_eth0="dhcp"' > "$ROOTFS/etc/conf.d/net"
+			if [ -n "$DNS_LIST" ]; then
+				echo "dns_servers_eth0=\"${DNS_LIST}\"" >> "$ROOTFS/etc/conf.d/net"
+			fi
 		else
 			cat > "$ROOTFS/etc/conf.d/net" <<EOF
 config_eth0="${IP_CFG}"
 routes_eth0="default via ${GW_CFG}"
-dns_servers_eth0="${GW_CFG}"
+dns_servers_eth0="${DNS_LIST:-$GW_CFG}"
 EOF
 		fi
 		ln -sf net.lo "$ROOTFS/etc/init.d/net.eth0"
@@ -217,7 +253,7 @@ EOF
 		tar -xzpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
 		rm -f "$TMP_TAR"
 
-		echo "nameserver ${GW_CFG}" > "$ROOTFS/etc/resolv.conf"
+		write_resolv_conf "$ROOTFS/etc/resolv.conf" "${DNS_LIST:-1.1.1.1}"
 		mkdir -p "$ROOTFS/etc/apk" "$ROOTFS/etc/network"
 		cat > "$ROOTFS/etc/apk/repositories" <<'EOF'
 https://dl-cdn.alpinelinux.org/alpine/v3.14/main
@@ -270,7 +306,9 @@ EOF
 		log "Extracting custom rootfs archive..."
 		tar -xpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
 		rm -f "$TMP_TAR"
-		[ -f "$ROOTFS/etc/resolv.conf" ] || echo "nameserver ${GW_CFG}" > "$ROOTFS/etc/resolv.conf"
+		if [ -n "$DNS_LIST" ] || [ ! -f "$ROOTFS/etc/resolv.conf" ]; then
+			write_resolv_conf "$ROOTFS/etc/resolv.conf" "${DNS_LIST:-1.1.1.1}"
+		fi
 		;;
 esac
 
@@ -299,6 +337,20 @@ lxc.tty.max = 4
 lxc.pty.max = 1024
 lxc.console.path = none
 EOF
+
+# Ensure ttyd is automatically configured for 1-click per-container attach (?arg=<name>)
+if [ -x /usr/sbin/pa200-lxc-console ] && [ -f /etc/config/ttyd ]; then
+	CUR_CMD="$(uci -q get ttyd.@ttyd[0].command || true)"
+	CUR_ARG="$(uci -q get ttyd.@ttyd[0].url_arg || true)"
+	if [ "$CUR_CMD" != "/usr/sbin/pa200-lxc-console" ] || [ "$CUR_ARG" != "1" ]; then
+		log "Configuring Web Terminal (ttyd) for automatic container console attach..."
+		uci -q set ttyd.@ttyd[0].interface='@lan'
+		uci -q set ttyd.@ttyd[0].url_arg='1'
+		uci -q set ttyd.@ttyd[0].command='/usr/sbin/pa200-lxc-console'
+		uci -q commit ttyd
+		[ -x /etc/init.d/ttyd ] && /etc/init.d/ttyd restart >/dev/null 2>&1 || true
+	fi
+fi
 
 if [ "$START_NOW" = "1" ] && command -v lxc-start >/dev/null 2>&1; then
 	log "Starting container '$NAME'..."

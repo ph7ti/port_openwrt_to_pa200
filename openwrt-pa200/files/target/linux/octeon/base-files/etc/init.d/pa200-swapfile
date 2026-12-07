@@ -1,0 +1,14 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: MIT
+# Activate persistent /swapfile configured via System -> Mount Points
+
+START=45
+STOP=85
+
+start() {
+	[ -x /usr/sbin/pa200-swapfile ] && /usr/sbin/pa200-swapfile start
+}
+
+stop() {
+	[ -x /usr/sbin/pa200-swapfile ] && /usr/sbin/pa200-swapfile stop
+}

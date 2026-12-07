@@ -1,0 +1,50 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 Web Terminal (ttyd) Wrapper with Automatic LXC Container Attach
+#
+# When invoked without arguments (Services -> Terminal):
+#   Starts the standard PA-200 host login shell (/bin/login).
+# When invoked with a container URL argument (http://<host>:7681/?arg=<name>):
+#   Strictly validates the container name and attaches directly via lxc-attach.
+
+CT="${1:-}"
+
+if [ -z "$CT" ]; then
+	exec /bin/login
+fi
+
+# Strict whitelist validation to prevent argument or command injection
+if ! echo "$CT" | grep -qE '^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$'; then
+	echo "ERROR: Invalid LXC container name."
+	sleep 3
+	exit 1
+fi
+
+if [ ! -f "/srv/lxc/$CT/config" ]; then
+	echo "ERROR: Container '$CT' does not exist in /srv/lxc/."
+	echo "Starting PA-200 host login instead..."
+	exec /bin/login
+fi
+
+STATE="$(lxc-info -n "$CT" -sH 2>/dev/null || echo STOPPED)"
+if [ "$STATE" != "RUNNING" ]; then
+	echo "Container '$CT' is $STATE — starting it automatically..."
+	if ! lxc-start -n "$CT" -d 2>&1; then
+		echo "ERROR: Failed to start container '$CT'."
+		exec /bin/login
+	fi
+	sleep 2
+fi
+
+echo "=== Attached to PA-200 LXC Container: $CT (type 'exit' or Ctrl+D to disconnect) ==="
+export TERM="${TERM:-xterm-256color}"
+
+ROOTFS="/srv/lxc/$CT/rootfs"
+CT_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+if [ -x "$ROOTFS/bin/bash" ]; then
+	exec lxc-attach -n "$CT" --clear-env -- env TERM="$TERM" PATH="$CT_PATH" HOME="/root" /bin/bash -l
+elif [ -x "$ROOTFS/bin/ash" ]; then
+	exec lxc-attach -n "$CT" --clear-env -- env TERM="$TERM" PATH="$CT_PATH" HOME="/root" /bin/ash -l
+else
+	exec lxc-attach -n "$CT" --clear-env -- env TERM="$TERM" PATH="$CT_PATH" HOME="/root" /bin/sh
+fi

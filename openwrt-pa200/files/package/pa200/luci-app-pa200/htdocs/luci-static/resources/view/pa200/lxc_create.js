@@ -14,7 +14,7 @@ const callLxcOverview = rpc.declare({
 const callLxcProvision = rpc.declare({
 	object: 'luci.pa200',
 	method: 'lxcProvision',
-	params: ['name', 'distro', 'url', 'arch', 'bridge', 'ip', 'gw', 'ram', 'cpus', 'autostart', 'start_now'],
+	params: ['name', 'distro', 'url', 'arch', 'bridge', 'ip', 'gw', 'dns', 'ram', 'cpus', 'autostart', 'start_now'],
 	expect: {}
 });
 
@@ -62,7 +62,8 @@ return view.extend({
 			return E('option', { 'value': b }, b);
 		}));
 		const ipIn = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'value': 'dhcp', 'placeholder': 'dhcp or 192.168.1.210/24' });
-		const gwIn = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'value': '192.168.1.1' });
+		const gwIn = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'value': '192.168.1.1', 'placeholder': '192.168.1.1' });
+		const dnsIn = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'value': '1.1.1.1', 'placeholder': '1.1.1.1, 8.8.8.8 (empty = DHCP)' });
 		const ramSel = E('select', { 'class': 'cbi-input-select' }, [
 			E('option', { 'value': '256M' }, '256 MB'),
 			E('option', { 'value': '512M', 'selected': 'selected' }, '512 MB'),
@@ -116,6 +117,7 @@ return view.extend({
 					bridgeSel.value,
 					ipIn.value.trim() || 'dhcp',
 					gwIn.value.trim() || '192.168.1.1',
+					dnsIn.value.trim(),
 					ramSel.value,
 					cpuSel.value,
 					autoChk.checked ? 1 : 0,
@@ -174,7 +176,8 @@ return view.extend({
 					row(_('Custom Tarball URL / Path'), E('div', {}, [urlIn, quickPicks]), _('Leave blank for official OpenWrt/Gentoo/Alpine mirrors, or enter an HTTP(S) URL or local/USB .tar.gz/.tar.xz path.')),
 					row(_('Host Bridge'), bridgeSel, _('Virtual Ethernet (veth) eth0 inside the container attaches to this host bridge.')),
 					row(_('IPv4 Address'), ipIn, _('Use "dhcp" or static CIDR such as 192.168.1.210/24.')),
-					row(_('Default Gateway / DNS'), gwIn, _('Used for static IP configuration and initial /etc/resolv.conf.')),
+					row(_('Default Gateway'), gwIn, _('IPv4 default route gateway when using a static IP address.')),
+					row(_('DNS Server(s)'), dnsIn, _('Separate from Gateway. Enter one or more DNS IPs separated by commas or spaces (e.g. 1.1.1.1, 8.8.8.8). Leave blank to use DHCP DNS.')),
 					row(_('Memory Limit (cgroup2)'), ramSel, _('Maximum RAM allocated to this container (PA-200 supports 4 GB or 8 GB ECC).')),
 					row(_('CPU Affinity'), cpuSel, _('Pin to Core 0, Core 1, or allow both CN6320 cores.')),
 					row(_('Startup Options'), E('div', { 'class': 'pa200-actions-bar' }, [

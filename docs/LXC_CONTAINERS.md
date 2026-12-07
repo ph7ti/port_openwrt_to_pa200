@@ -23,7 +23,19 @@ The upstream LXC image catalog (`images.linuxcontainers.org`, used by the *Downl
 | **OpenWrt 24.10** *(Bonus)* | `mips64_octeonplus` (64-bit MSB, `musl`) | **Yes — 100% native** | **Actively maintained** (OpenWrt 24.10) | **Recommended lightweight `musl` container** for internet-facing services |
 
 > [!TIP]
-> **New in Project v5.0:** All LXC tools (`lxc-start`, `lxc-ls`, `lxc-attach`, `lxc-auto`, etc.), GNU `tar`/`gzip`/`xz`, `CONFIG_MIPS32_O32=y`, the LAN-only **Web Terminal (`ttyd`)**, and the dedicated **`Containers (LXC)`** LuCI web menu (1-click provisioning + live lifecycle management + config editor + command runner) are **preinstalled out of the box**! Open `https://192.168.1.1` → **Containers (LXC) → Provision / Create** to deploy a container with zero CLI setup.
+> **New in Project v5.0 / v5.0.1:** All LXC tools (`lxc-start`, `lxc-ls`, `lxc-attach`, `lxc-auto`, etc.), GNU `tar`/`gzip`/`xz`, `CONFIG_MIPS32_O32=y`, the LAN-only **Web Terminal (`ttyd`)** with **automatic per-container `lxc-attach`**, and the dedicated **`Containers (LXC)`** LuCI web menu (1-click provisioning with separate **Default Gateway** & **DNS Server(s)** fields, live lifecycle management, embedded auto-attach Console modal, config editor, and command runner) are **preinstalled out of the box**! Open `https://192.168.1.1` → **Containers (LXC) → Provision / Create** to deploy a container with zero CLI setup.
+
+### Automatic Per-Container Web Console (`ttyd` + `pa200-lxc-console`) *(New in v5.0.1)*
+
+In v5.0.1, `ttyd` is automatically configured on first boot (and verified automatically whenever any new container is provisioned) with URL argument support (`option url_arg '1'`) and the safe wrapper `/usr/sbin/pa200-lxc-console`:
+
+- **Host Web Terminal** (**Services → Terminal**, `http://192.168.1.1:7681/` with no query string): runs `/bin/login` for the normal PA-200 host shell.
+- **Per-Container Auto-Attach Console** (**Containers (LXC) → Console** button, `http://192.168.1.1:7681/?arg=<container>`): strictly validates the container name (`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$`), automatically starts the container if stopped, detects the best shell (`/bin/bash`, `/bin/ash`, or `/bin/sh`), and attaches directly via `lxc-attach -n <container>` inside an embedded LuCI modal (or fullscreen tab) — no manual `lxc-attach` command required.
+
+You can also provision from CLI with separate Gateway and DNS servers:
+```sh
+pa200-lxc-provision --name ct1 --distro openwrt --ip 192.168.1.210/24 --gw 192.168.1.1 --dns "1.1.1.1,8.8.8.8"
+```
 
 > [!WARNING]
 > **Security Note on EOL Distributions:** Both **Alpine 3.14 (`mips64`)** and **Debian 10 Buster (`mips`)** no longer receive upstream security patches. Keep them strictly inside isolated LAN/lab VLANs and **never expose them directly to the internet**. For internet-facing containers on the PA-200, use **Gentoo (`mips3_n64-openrc`)** or **OpenWrt 24.10 (`octeon/generic`)**.

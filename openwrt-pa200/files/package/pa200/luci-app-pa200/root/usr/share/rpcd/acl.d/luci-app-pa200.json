@@ -9,10 +9,12 @@
 					"getNgfwTelemetry",
 					"getLoadBalancerStatus",
 					"getUsbStatus",
+					"getUsbActionStatus",
 					"getLxcOverview",
 					"getLxcProvisionStatus",
 					"getLxcCheckConfig",
 					"lxcGetConfig",
+					"getSwapfileStatus",
 					"runArpScan"
 				],
 				"mwan3": [
@@ -48,7 +50,8 @@
 					"lxcAction",
 					"lxcProvision",
 					"lxcSaveConfig",
-					"lxcExec"
+					"lxcExec",
+					"configureSwapfile"
 				]
 			},
 			"uci": [

@@ -40,9 +40,16 @@ for svc in haproxy keepalived rsyslog softflowd snmpd snort crowdsec crowdsec-fi
 	[ -x "/etc/init.d/$svc" ] && "/etc/init.d/$svc" disable 2>/dev/null || true
 done
 
-# Prepare LXC storage directory and enable lxc-auto & LAN-only Web Terminal (ttyd)
+# Prepare LXC storage directory and enable lxc-auto, swapfile init & auto-attach LAN-only Web Terminal (ttyd)
 mkdir -p /srv/lxc
 [ -x /etc/init.d/lxc-auto ] && /etc/init.d/lxc-auto enable 2>/dev/null || true
+[ -x /etc/init.d/pa200-swapfile ] && /etc/init.d/pa200-swapfile enable 2>/dev/null || true
+if [ -f /etc/config/ttyd ]; then
+	uci -q set ttyd.@ttyd[0].interface='@lan'
+	uci -q set ttyd.@ttyd[0].url_arg='1'
+	uci -q set ttyd.@ttyd[0].command='/usr/sbin/pa200-lxc-console'
+	uci -q commit ttyd
+fi
 [ -x /etc/init.d/ttyd ] && /etc/init.d/ttyd enable 2>/dev/null || true
 
 exit 0

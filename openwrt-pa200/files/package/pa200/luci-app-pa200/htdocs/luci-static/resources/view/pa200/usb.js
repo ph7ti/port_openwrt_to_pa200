@@ -19,6 +19,12 @@ const callRunUsbAction = rpc.declare({
 	expect: {}
 });
 
+const callUsbActionStatus = rpc.declare({
+	object: 'luci.pa200',
+	method: 'getUsbActionStatus',
+	expect: {}
+});
+
 function badge(text, cls) {
 	return E('span', { 'class': 'pa200-badge ' + (cls || 'muted') }, text);
 }
@@ -146,9 +152,50 @@ return view.extend({
 			});
 		}
 
+		let pollTimer = null;
+
+		function stopActionPoll() {
+			if (pollTimer) {
+				window.clearInterval(pollTimer);
+				pollTimer = null;
+			}
+		}
+
+		function pollUsbAction(dev, action) {
+			stopActionPoll();
+			pollTimer = window.setInterval(function () {
+				callUsbActionStatus().then(function (st) {
+					if (!st) return;
+					if (st.active) {
+						dom.content(resultBox, E('div', { 'class': 'alert-message' },
+							_('USB operation in progress (') + action + ' on ' + dev + ')...'));
+						return;
+					}
+					stopActionPoll();
+					const msg = (st.log || '').trim();
+					if (String(st.state || '').indexOf('done:') === 0) {
+						dom.content(resultBox, E('div', { 'class': 'alert-message' }, msg || _('USB operation completed successfully.')));
+						ui.addNotification(null, E('p', {}, msg || _('USB action completed.')), 'info');
+					} else {
+						const err = msg || _('USB action failed.');
+						dom.content(resultBox, E('div', { 'class': 'alert-message warning' }, err));
+						ui.addNotification(null, E('p', {}, err), 'error');
+					}
+					refresh();
+				}).catch(function () {
+					// Transient network drop (e.g., during sysupgrade reboot) — ignore
+				});
+			}, 1500);
+		}
+
 		function runAction(dev, action) {
-			dom.content(resultBox, E('div', { 'class': 'alert-message' }, _('Running USB operation (') + action + ') on ' + dev + '...'));
+			dom.content(resultBox, E('div', { 'class': 'alert-message' }, _('Starting USB operation (') + action + ') on ' + dev + '...'));
 			return callRunUsbAction(dev, action).then(function (res) {
+				if (res && res.ok && res.async) {
+					dom.content(resultBox, E('div', { 'class': 'alert-message' }, res.message || (_('Running ') + action + ' on ' + dev + '...')));
+					pollUsbAction(dev, action);
+					return;
+				}
 				if (res && res.ok) {
 					dom.content(resultBox, E('div', { 'class': 'alert-message' }, res.message || _('Completed successfully.')));
 					ui.addNotification(null, E('p', {}, res.message || _('USB action completed.')), 'info');

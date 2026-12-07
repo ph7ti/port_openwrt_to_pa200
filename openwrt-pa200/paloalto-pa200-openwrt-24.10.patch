@@ -26,11 +26,36 @@ index 923e382..ba0eab3 100644
  		return 0
  	esac
  
+diff --git a/target/linux/octeon/base-files/lib/preinit/79_move_config b/target/linux/octeon/base-files/lib/preinit/79_move_config
+index db99e02..e127fb0 100644
+--- a/target/linux/octeon/base-files/lib/preinit/79_move_config
++++ b/target/linux/octeon/base-files/lib/preinit/79_move_config
+@@ -25,6 +25,9 @@ octeon_move_config() {
+ 	. /lib/functions.sh
+ 
+ 	case "$(board_name)" in
++		paloalto,pa-200)
++			move_config "/dev/sda1" "ext3"
++			;;
+ 		erlite|\
+ 		ubnt,usg)
+ 			move_config "/dev/sda1" "vfat"
 diff --git a/target/linux/octeon/base-files/lib/upgrade/platform.sh b/target/linux/octeon/base-files/lib/upgrade/platform.sh
-index b8a8567..2971ca3 100755
+index b8a8567..da46e5a 100755
 --- a/target/linux/octeon/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/octeon/base-files/lib/upgrade/platform.sh
-@@ -62,6 +62,9 @@ platform_copy_config() {
+@@ -5,6 +5,10 @@
+ if [ -x /usr/sbin/blkid ]; then
+   RAMFS_COPY_BIN="/usr/sbin/blkid"
+ fi
++for _bin in /usr/sbin/e2fsck /usr/sbin/resize2fs /usr/bin/ucode /usr/sbin/pa200-patch-cmdline; do
++  [ -x "$_bin" ] && RAMFS_COPY_BIN="${RAMFS_COPY_BIN} ${_bin}"
++done
++[ -f /usr/lib/ucode/fs.so ] && RAMFS_COPY_DATA="${RAMFS_COPY_DATA} /usr/lib/ucode/fs.so"
+ 
+ platform_get_rootfs() {
+ 	local rootfsdev
+@@ -62,6 +66,9 @@ platform_copy_config() {
  	cisco,vedge1000)
  		platform_copy_config_helper "$(platform_get_n821_disk 1)" ext2
  		;;
@@ -40,7 +65,7 @@ index b8a8567..2971ca3 100755
  	esac
  }
  
-@@ -84,28 +87,36 @@ platform_do_flash() {
+@@ -84,33 +91,55 @@ platform_do_flash() {
  		echo "flashing Itus Kernel to /boot/$kernel (/dev/mmblk1p1)"
  		tar -Oxf $tar_file "$board_dir/kernel" > /boot/$kernel
  	else
@@ -50,13 +75,26 @@ index b8a8567..2971ca3 100755
 -			if [ -n "${rootpartuuid}" ]; then
 -				echo "setting root partition to PARTUUID=${rootpartuuid}"
 -				fw_setenv bootcmd 'usb start; ext2load usb 0:1 $loadaddr vmlinux.64; bootoctlinux $loadaddr coremask=f endbootargs rootfstype=squashfs rootwait root=PARTUUID='"${rootpartuuid}"
+-			else
+-				echo "WARNING: unable to figure out root partition UUID, leaving bootcmd unchanged"
 +		if [ "${board}" = "paloalto,pa-200" ]; then
 +			mount -t ext3 "${kernel}" /boot
 +			mkdir -p /boot/boot
 +			echo "flashing PA-200 kernel to /boot/boot/vmlinux.oct2-mp"
 +			tar xf $tar_file $board_dir/kernel -O > /boot/boot/vmlinux.oct2-mp
 +			chmod 755 /boot/boot/vmlinux.oct2-mp
-+		else
++			# Preserve >4 GB RAM (e.g. 8 GB DDR3 upgrade) automatically across sysupgrade
++			local mem_kb
++			mem_kb="$(awk '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || echo 0)"
++			if [ "${mem_kb:-0}" -gt 4500000 ] && [ -x /usr/sbin/pa200-patch-cmdline ]; then
++				echo "PA-200 >4 GB RAM detected (${mem_kb} kB) — patching kernel CMDLINE with mem=0"
++				/usr/sbin/pa200-patch-cmdline /boot/boot/vmlinux.oct2-mp \
++					"-console=ttyS0,9600n8 root=${rootfs} rootfstype=ext4,ext3,ext2 rootwait mem=0" || true
+ 			fi
+-			mount -t ext2 "${kernel}" /boot
+ 		else
+-			mount -t vfat "${kernel}" /boot
+-		fi
 +			if [ "${board}" = "cisco,vedge1000" ]; then
 +				local rootpartuuid
 +				rootpartuuid="$(/usr/sbin/blkid -o value -s PARTUUID "${rootfs}")"
@@ -67,14 +105,9 @@ index b8a8567..2971ca3 100755
 +					echo "WARNING: unable to figure out root partition UUID, leaving bootcmd unchanged"
 +				fi
 +				mount -t ext2 "${kernel}" /boot
- 			else
--				echo "WARNING: unable to figure out root partition UUID, leaving bootcmd unchanged"
++			else
 +				mount -t vfat "${kernel}" /boot
- 			fi
--			mount -t ext2 "${kernel}" /boot
--		else
--			mount -t vfat "${kernel}" /boot
--		fi
++			fi
  
 -		[ -f /boot/vmlinux.64 -a ! -L /boot/vmlinux.64 ] && {
 -			mv /boot/vmlinux.64 /boot/vmlinux.64.previous
@@ -95,7 +128,18 @@ index b8a8567..2971ca3 100755
  	fi
  
  	echo "flashing rootfs to ${rootfs}"
-@@ -133,7 +144,8 @@ platform_do_upgrade() {
+ 	tar xf $tar_file $board_dir/root -O | dd of="${rootfs}" bs=4096
+ 
++	if [ "${board}" = "paloalto,pa-200" ] && [ -x /usr/sbin/resize2fs ]; then
++		echo "expanding PA-200 ext4 rootfs on ${rootfs} to full SSD capacity"
++		[ -x /usr/sbin/e2fsck ] && /usr/sbin/e2fsck -f -y "${rootfs}" || true
++		/usr/sbin/resize2fs "${rootfs}" || true
++	fi
++
+ 	sync
+ 	umount /boot
+ }
+@@ -133,7 +162,8 @@ platform_do_upgrade() {
  		kernel=/dev/mmcblk0p1
  		;;
  	erlite|\
@@ -105,16 +149,38 @@ index b8a8567..2971ca3 100755
  		kernel=/dev/sda1
  		;;
  	itus,shield-router)
-@@ -166,7 +178,8 @@ platform_check_image() {
- 	ubnt,edgerouter-4 | \
- 	ubnt,edgerouter-6p | \
- 	ubnt,usg | \
--	cisco,vedge1000)
-+	cisco,vedge1000 | \
-+	paloalto,pa-200)
- 		local kernel_length=$(tar xf $tar_file $board_dir/kernel -O | wc -c 2> /dev/null)
- 		local rootfs_length=$(tar xf $tar_file $board_dir/root -O | wc -c 2> /dev/null)
- 		[ "$kernel_length" = 0 -o "$rootfs_length" = 0 ] && {
+@@ -155,6 +185,31 @@ platform_check_image() {
+ 	local board=$(board_name)
+ 	local tar_file="$1"
+ 
++	if [ "$board" = "paloalto,pa-200" ]; then
++		# Fast header-only check (<1s on CN6320) to avoid LuCI XHR timeout
++		# and 5s octeon_wdt hardware watchdog resets during procd validation.
++		local magic listing board_dir kernel_length rootfs_length
++		magic="$(dd if="$tar_file" bs=2 count=1 2>/dev/null | hexdump -v -e '2/1 "%02x"')"
++		if [ "$magic" = "1f8b" ]; then
++			listing="$(dd if="$tar_file" bs=1M count=16 2>/dev/null | gzip -dc 2>/dev/null | head -c 20971520 2>/dev/null | tar -tvf - 2>/dev/null)"
++		else
++			listing="$(head -c 20971520 "$tar_file" 2>/dev/null | tar -tvf - 2>/dev/null)"
++		fi
++		board_dir="$(printf '%s\n' "$listing" | awk '$NF ~ /^sysupgrade-.*\/$/ {print $NF; exit}')"
++		board_dir="${board_dir%/}"
++		[ -n "$board_dir" ] || {
++			echo "Invalid PA-200 sysupgrade archive (missing sysupgrade-* directory)."
++			return 1
++		}
++		kernel_length="$(printf '%s\n' "$listing" | awk -v f="$board_dir/kernel" '$NF == f {print $3; exit}')"
++		rootfs_length="$(printf '%s\n' "$listing" | awk -v f="$board_dir/root" '$NF == f {print $3; exit}')"
++		[ "${kernel_length:-0}" -gt 0 ] && [ "${rootfs_length:-0}" -gt 0 ] || {
++			echo "The upgrade image is corrupt."
++			return 1
++		}
++		return 0
++	fi
++
+ 	local board_dir=$(tar tf "$tar_file" | grep -m 1 '^sysupgrade-.*/$')
+ 	board_dir=${board_dir%/}
+ 	[ -n "$board_dir" ] || return 1
 diff --git a/target/linux/octeon/config-6.6 b/target/linux/octeon/config-6.6
 index f9afb2e..dc400d0 100644
 --- a/target/linux/octeon/config-6.6

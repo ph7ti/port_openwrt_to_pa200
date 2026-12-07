@@ -85,6 +85,29 @@ function openConfigModal(name, onSaved) {
 	});
 }
 
+function getContainerTtyUrl(name) {
+	const proto = window.location.protocol === 'https:' ? 'https:' : 'http:';
+	const host = window.location.hostname || '192.168.1.1';
+	return proto + '//' + host + ':7681/?arg=' + encodeURIComponent(name);
+}
+
+function openConsoleModal(name) {
+	const ttyUrl = getContainerTtyUrl(name);
+	ui.showModal(_('Interactive Container Console: ') + name, [
+		E('div', { 'class': 'pa200-kpi-sub', 'style': 'margin-bottom:0.5rem;' },
+			_('Automatically attached via ') + 'lxc-attach -n ' + name + _(' (ttyd LAN-only port 7681).')),
+		E('iframe', {
+			'src': ttyUrl,
+			'style': 'width:100%;height:65vh;min-height:380px;border:1px solid #30363d;border-radius:6px;background:#000;'
+		}),
+		E('div', { 'class': 'right', 'style': 'margin-top:0.75rem;' }, [
+			E('a', { 'class': 'btn cbi-button cbi-button-action', 'href': ttyUrl, 'target': '_blank', 'rel': 'noopener' }, _('Open Fullscreen Tab')),
+			' ',
+			E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close'))
+		])
+	]);
+}
+
 function openExecModal(name) {
 	const cmdInput = E('input', {
 		'type': 'text',
@@ -113,7 +136,10 @@ function openExecModal(name) {
 		]),
 		outPre,
 		E('div', { 'class': 'right', 'style': 'margin-top:0.75rem;' }, [
-			E('a', { 'class': 'btn', 'href': L.url('admin/services/ttyd/ttyd') }, _('Open Interactive Web Terminal')),
+			E('button', {
+				'class': 'btn cbi-button cbi-button-action',
+				'click': function () { ui.hideModal(); openConsoleModal(name); }
+			}, _('Open Container Console (Auto-Attach)')),
 			' ',
 			E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Close'))
 		])
@@ -146,9 +172,9 @@ function buildSummaryCards(ov) {
 				E('span', {}, _('Web Terminal (ttyd)')),
 				badge(ov.ttyd_running ? _('RUNNING') : _('Stopped'), ov.ttyd_running ? 'ok' : 'muted')
 			]),
-			E('div', { 'class': 'pa200-kpi-sub' }, _('Interactive browser console to attach to containers with ') + 'lxc-attach -n <name>'),
+			E('div', { 'class': 'pa200-kpi-sub' }, _('Click Console on any container for automatic ') + 'lxc-attach' + _(', or open host terminal below.')),
 			E('div', { 'class': 'pa200-actions-bar', 'style': 'margin-top:0.3rem;' }, [
-				E('a', { 'class': 'btn cbi-button cbi-button-action', 'href': L.url('admin/services/ttyd/ttyd') }, _('Open Terminal'))
+				E('a', { 'class': 'btn cbi-button cbi-button-action', 'href': L.url('admin/services/ttyd/ttyd') }, _('Open Host Terminal'))
 			])
 		])
 	]);
@@ -178,10 +204,11 @@ function buildTable(ov, onAction, onRefresh) {
 		} else if (isFrz) {
 			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-apply', 'click': function () { onAction(c.name, 'unfreeze'); } }, _('Unfreeze')));
 		} else {
+			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-apply', 'click': function () { openConsoleModal(c.name); } }, _('Console')));
+			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-action', 'click': function () { openExecModal(c.name); } }, _('Exec')));
 			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-action', 'click': function () { onAction(c.name, 'restart'); } }, _('Restart')));
 			btns.push(E('button', { 'class': 'btn cbi-button', 'click': function () { onAction(c.name, 'freeze'); } }, _('Freeze')));
 			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-reset', 'click': function () { onAction(c.name, 'stop'); } }, _('Stop')));
-			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-action', 'click': function () { openExecModal(c.name); } }, _('Exec')));
 		}
 
 		btns.push(E('button', { 'class': 'btn cbi-button', 'click': function () { openConfigModal(c.name, onRefresh); } }, _('Config')));
@@ -287,7 +314,7 @@ return view.extend({
 		root.appendChild(E('link', { 'rel': 'stylesheet', 'href': L.resource('pa200/pa200.css') }));
 		root.appendChild(E('div', { 'class': 'pa200-header-bar' }, [
 			E('div', { 'class': 'pa200-title-block' }, [
-				E('h2', {}, _('PA-200 LXC Containers (v5.0)')),
+				E('h2', {}, _('PA-200 LXC Containers (v5.0.1)')),
 				E('div', { 'class': 'pa200-subtitle' }, _('Native MIPS64 Big-Endian + MIPS32 O32 container host on Cavium CN6320'))
 			]),
 			E('div', { 'class': 'pa200-actions-bar' }, [

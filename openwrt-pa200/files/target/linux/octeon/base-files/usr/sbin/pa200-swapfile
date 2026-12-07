@@ -1,0 +1,107 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 Swapfile Manager (/swapfile on ext4 rootfs)
+# Usage:
+#   pa200-swapfile apply <enabled:0|1> <size_mb>
+#   pa200-swapfile start
+#   pa200-swapfile stop
+
+set -eu
+
+SWAPFILE="/swapfile"
+CMD="${1:-}"
+
+ensure_fstab_section() {
+	if ! uci -q get fstab.pa200_swapfile >/dev/null 2>&1; then
+		uci -q set fstab.pa200_swapfile='swap'
+	fi
+	uci -q set fstab.pa200_swapfile.device="$SWAPFILE"
+}
+
+case "$CMD" in
+	start)
+		ENABLED="$(uci -q get fstab.pa200_swapfile.enabled || echo 0)"
+		[ "$ENABLED" = "1" ] || exit 0
+		if grep -q "^${SWAPFILE}[[:space:]]" /proc/swaps 2>/dev/null; then
+			exit 0
+		fi
+		if [ -f "$SWAPFILE" ]; then
+			chmod 600 "$SWAPFILE"
+			swapon "$SWAPFILE"
+		fi
+		;;
+
+	stop)
+		if grep -q "^${SWAPFILE}[[:space:]]" /proc/swaps 2>/dev/null; then
+			swapoff "$SWAPFILE"
+		fi
+		;;
+
+	apply)
+		ENABLED="${2:-0}"
+		SIZE_MB="${3:-1024}"
+
+		if [ "$ENABLED" = "0" ]; then
+			echo "Disabling swapfile ($SWAPFILE)..."
+			if grep -q "^${SWAPFILE}[[:space:]]" /proc/swaps 2>/dev/null; then
+				swapoff "$SWAPFILE"
+			fi
+			rm -f "$SWAPFILE"
+			ensure_fstab_section
+			uci -q set fstab.pa200_swapfile.enabled='0'
+			uci -q set fstab.pa200_swapfile.size_mb="$SIZE_MB"
+			uci -q commit fstab
+			echo "SWAPFILE_OK: Swapfile disabled and removed."
+			exit 0
+		fi
+
+		if ! echo "$SIZE_MB" | grep -qE '^[0-9]+$' || [ "$SIZE_MB" -lt 64 ] || [ "$SIZE_MB" -gt 8192 ]; then
+			echo "ERROR: Invalid swapfile size '$SIZE_MB' (allowed: 64..8192 MB)."
+			exit 1
+		fi
+
+		CUR_BYTES=0
+		[ -f "$SWAPFILE" ] && CUR_BYTES="$(wc -c < "$SWAPFILE" 2>/dev/null || echo 0)"
+		CUR_MB=$(( (CUR_BYTES + 524288) / 1048576 ))
+
+		AVAIL_KB="$(df -k / | awk 'NR==2 {print $4}')"
+		AVAIL_MB=$(( AVAIL_KB / 1024 ))
+		MAX_SAFE_MB=$(( AVAIL_MB + CUR_MB - 512 ))
+
+		if [ "$SIZE_MB" -gt "$MAX_SAFE_MB" ]; then
+			echo "ERROR: Requested ${SIZE_MB} MB exceeds safe free space (${MAX_SAFE_MB} MB available leaving 512 MB free on /)."
+			exit 1
+		fi
+
+		if [ -f "$SWAPFILE" ] && [ "$CUR_MB" -eq "$SIZE_MB" ]; then
+			chmod 600 "$SWAPFILE"
+			if ! grep -q "^${SWAPFILE}[[:space:]]" /proc/swaps 2>/dev/null; then
+				mkswap "$SWAPFILE" >/dev/null 2>&1 || true
+				swapon "$SWAPFILE"
+			fi
+		else
+			echo "Creating ${SIZE_MB} MB swapfile at ${SWAPFILE}..."
+			if grep -q "^${SWAPFILE}[[:space:]]" /proc/swaps 2>/dev/null; then
+				swapoff "$SWAPFILE"
+			fi
+			rm -f "$SWAPFILE"
+			dd if=/dev/zero of="$SWAPFILE" bs=1M count="$SIZE_MB" status=none
+			chmod 600 "$SWAPFILE"
+			mkswap "$SWAPFILE"
+			swapon "$SWAPFILE"
+		fi
+
+		ensure_fstab_section
+		uci -q set fstab.pa200_swapfile.enabled='1'
+		uci -q set fstab.pa200_swapfile.size_mb="$SIZE_MB"
+		uci -q commit fstab
+		[ -x /etc/init.d/pa200-swapfile ] && /etc/init.d/pa200-swapfile enable 2>/dev/null || true
+
+		echo "SWAPFILE_OK: Active ${SIZE_MB} MB swapfile at ${SWAPFILE}."
+		;;
+
+	*)
+		echo "Usage: $0 <apply <0|1> <size_mb>|start|stop>"
+		exit 1
+		;;
+esac

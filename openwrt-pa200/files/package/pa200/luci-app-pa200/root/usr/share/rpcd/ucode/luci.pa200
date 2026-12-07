@@ -1188,16 +1188,23 @@ const methods = {
 			if (!valid[action])
 				return { ok: false, error: 'Invalid USB action' };
 
+			const lock_pid = read_int('/tmp/pa200-usb-action.lock');
+			if (lock_pid != null && access(`/proc/${lock_pid}`))
+				return { ok: false, error: 'Another USB operation is already in progress' };
+
+			const uci = cursor();
+			uci.load('pa200_usb');
+			const update_dir = uci.get('pa200_usb', 'main', 'update_dir') ?? 'pa200-update';
+
+			let job = '';
 			if (action == 'verify') {
-				const uci = cursor();
-				uci.load('pa200_usb');
-				const update_dir = uci.get('pa200_usb', 'main', 'update_dir') ?? 'pa200-update';
-				const out = trim(run_cmd(`
+				job = `
 					MNT="/tmp/pa200_usb_chk_$$"
 					OWN=0
 					EX=$(awk -v d=${shellquote(dev)} '$1==d{print $2;exit}' /proc/mounts)
 					if [ -n "$EX" ]; then MNT="$EX"; else mkdir -p "$MNT" && mount -o ro ${shellquote(dev)} "$MNT" 2>/dev/null && OWN=1; fi
 					RES="ERR:No sysupgrade archive found"
+					RC=1
 					for d in "$MNT/${update_dir}" "$MNT/pa200-install" "$MNT"; do
 						f=$(ls -1 "$d"/*paloalto_pa200*sysupgrade*.tar.gz 2>/dev/null | head -n 1)
 						if [ -n "$f" ]; then
@@ -1205,35 +1212,40 @@ const methods = {
 							if [ -f "$d/SHA256SUMS" ]; then
 								exp=$(awk -v fn="$bn" '$2==fn{print $1}' "$d/SHA256SUMS")
 								act=$(sha256sum "$f" | awk '{print $1}')
-								if [ -n "$exp" ] && [ "$exp" = "$act" ]; then RES="OK:$bn:$act"; else RES="BAD:$bn:$exp:$act"; fi
+								if [ -n "$exp" ] && [ "$exp" = "$act" ]; then RES="SHA256 verified: $bn ($act)"; RC=0; else RES="SHA256 mismatch for $bn"; RC=1; fi
 							else
-								RES="NOSUM:$bn"
+								RES="No SHA256SUMS found for $bn"
+								RC=0
 							fi
 							break
 						fi
 					done
 					[ "$OWN" = "1" ] && { umount "$MNT" 2>/dev/null; rmdir "$MNT" 2>/dev/null; }
 					echo "$RES"
-				`));
-				if (substr(out, 0, 3) == 'OK:')
-					return { ok: true, valid: true, message: 'SHA256 verified: ' + substr(out, 3) };
-				if (substr(out, 0, 6) == 'NOSUM:')
-					return { ok: true, valid: false, message: 'No SHA256SUMS found for ' + substr(out, 6) };
-				return { ok: false, valid: false, error: out };
+					exit $RC
+				`;
+			} else if (action == 'backup') {
+				job = `/usr/sbin/pa200-usb-upgrade backup ${shellquote(dev)}`;
+			} else {
+				const flag = action == 'upgrade_clean' ? '--clean' : '--keep';
+				job = `/usr/sbin/pa200-usb-upgrade upgrade ${shellquote(dev)} ${flag}`;
 			}
 
-			if (action == 'backup') {
-				const out = trim(run_cmd(`/usr/sbin/pa200-usb-upgrade backup ${shellquote(dev)} 2>&1`));
-				if (index(out, 'BACKUP_OK:') >= 0)
-					return { ok: true, message: out };
-				return { ok: false, error: out || 'Backup failed' };
-			}
+			writefile('/tmp/pa200-usb-action.log', `Starting USB ${action} on ${dev}...\n`);
+			writefile('/tmp/pa200-usb-action.state', `running:${action}:${dev}\n`);
+			run_cmd(`( echo $$ > /tmp/pa200-usb-action.lock; ( ${job} ) > /tmp/pa200-usb-action.log 2>&1; RC=$?; if [ $RC -eq 0 ]; then echo "done:${action}:${dev}" > /tmp/pa200-usb-action.state; else echo "error:${action}:${dev}" > /tmp/pa200-usb-action.state; fi; rm -f /tmp/pa200-usb-action.lock ) >/dev/null 2>&1 &`);
 
-			const flag = action == 'upgrade_clean' ? '--clean' : '--keep';
-			const out = trim(run_cmd(`/usr/sbin/pa200-usb-upgrade upgrade ${shellquote(dev)} ${flag} 2>&1`));
-			if (index(out, 'UPGRADE_STARTED:') >= 0)
-				return { ok: true, message: out };
-			return { ok: false, error: out || 'Upgrade failed' };
+			return { ok: true, async: true, action, device: dev, message: `Started ${action} on ${dev}...` };
+		}
+	},
+
+	getUsbActionStatus: {
+		call: function() {
+			const state = read_str('/tmp/pa200-usb-action.state') ?? 'idle';
+			const lock_pid = read_int('/tmp/pa200-usb-action.lock');
+			const active = (lock_pid != null && access(`/proc/${lock_pid}`));
+			const log = trim(run_cmd('tail -n 60 /tmp/pa200-usb-action.log 2>/dev/null'));
+			return { active, state, log };
 		}
 	},
 
@@ -1399,11 +1411,17 @@ const methods = {
 			case 'autostart_off': {
 				const val = (action == 'autostart_on') ? '1' : '0';
 				let raw = readfile(cfg_path) ?? '';
-				if (match(raw, /^\s*lxc\.start\.auto\s*=/m))
-					raw = replace(raw, /^\s*lxc\.start\.auto\s*=.*$/m, `lxc.start.auto = ${val}`);
-				else
-					raw = rtrim(raw, '\n') + `\nlxc.start.auto = ${val}\n`;
-				writefile(cfg_path, raw);
+				const lines = split(rtrim(raw, '\n'), '\n');
+				let found = false;
+				for (let i = 0; i < length(lines); i++) {
+					if (match(lines[i], /^\s*lxc\.start\.auto\s*=/)) {
+						lines[i] = `lxc.start.auto = ${val}`;
+						found = true;
+					}
+				}
+				if (!found)
+					push(lines, `lxc.start.auto = ${val}`);
+				writefile(cfg_path, join('\n', lines) + '\n');
 				return { ok: true, message: `Autostart set to ${val} for '${name}'` };
 			}
 			default:
@@ -1421,6 +1439,7 @@ const methods = {
 			bridge: 'br-lan',
 			ip: 'dhcp',
 			gw: '192.168.1.1',
+			dns: '1.1.1.1',
 			ram: '512M',
 			cpus: '0-1',
 			autostart: 0,
@@ -1435,6 +1454,7 @@ const methods = {
 			const bridge = a.bridge ?? 'br-lan';
 			const ip = trim(a.ip ?? 'dhcp') || 'dhcp';
 			const gw = trim(a.gw ?? '192.168.1.1') || '192.168.1.1';
+			const dns = trim(a.dns ?? '');
 			const ram = trim(a.ram ?? '512M') || '512M';
 			const cpus = trim(a.cpus ?? '0-1') || '0-1';
 			const autostart = int(a.autostart ?? 0) ? '1' : '0';
@@ -1458,6 +1478,8 @@ const methods = {
 				return { ok: false, error: 'IP must be "dhcp" or valid IPv4/CIDR (e.g. 192.168.1.210/24)' };
 			if (!match(gw, /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/))
 				return { ok: false, error: 'Invalid IPv4 gateway' };
+			if (length(dns) && !match(dns, /^[0-9a-fA-F.:, ]+$/))
+				return { ok: false, error: 'Invalid DNS server list (use IPs separated by commas or spaces)' };
 			if (!match(ram, /^[0-9]+[MG]$/))
 				return { ok: false, error: 'RAM limit must look like 512M, 1024M, or 2G' };
 			if (!match(cpus, /^(0|1|0-1|0,1)$/))
@@ -1468,6 +1490,8 @@ const methods = {
 				return { ok: false, error: 'Another container provisioning task is already running' };
 
 			let cmd = `/usr/sbin/pa200-lxc-provision --name ${shellquote(name)} --distro ${shellquote(distro)} --arch ${shellquote(arch)} --bridge ${shellquote(bridge)} --ip ${shellquote(ip)} --gw ${shellquote(gw)} --ram ${shellquote(ram)} --cpus ${shellquote(cpus)} --autostart ${autostart} --start-now ${start_now}`;
+			if (length(dns))
+				cmd += ` --dns ${shellquote(dns)}`;
 			if (length(url))
 				cmd += ` --url ${shellquote(url)}`;
 
@@ -1539,6 +1563,83 @@ const methods = {
 			// Strip ANSI color escape codes
 			const clean = replace(raw, /\x1b\[[0-9;]*m/g, '');
 			return { ok: true, output: trim(clean) };
+		}
+	},
+
+	getSwapfileStatus: {
+		call: function() {
+			const path = '/swapfile';
+			const uci = cursor();
+			uci.load('fstab');
+			const cfg_enabled = (uci.get('fstab', 'pa200_swapfile', 'enabled') ?? '0') == '1';
+			const cfg_size_mb = int(uci.get('fstab', 'pa200_swapfile', 'size_mb') ?? 1024);
+
+			let active = false;
+			let active_size_mb = 0;
+			let active_used_mb = 0;
+			const swaps = readfile('/proc/swaps') ?? '';
+			for (let line in split(swaps, '\n')) {
+				let cols = split(trim(line), /\s+/);
+				if (cols[0] == path) {
+					active = true;
+					active_size_mb = int((int(cols[2] ?? 0) + 512) / 1024);
+					active_used_mb = int((int(cols[3] ?? 0) + 512) / 1024);
+				}
+			}
+
+			let file_size_mb = 0;
+			if (access(path)) {
+				const sz = int(trim(run_cmd(`stat -c %s ${shellquote(path)} 2>/dev/null || wc -c < ${shellquote(path)} 2>/dev/null`)) || 0);
+				file_size_mb = int((sz + 524288) / 1048576);
+			}
+
+			const vfs = statvfs('/') ?? {};
+			const bsize = vfs.bsize ?? 4096;
+			const disk_avail_mb = int(((vfs.bavail ?? 0) * bsize) / (1024 * 1024));
+
+			const lock_pid = read_int('/tmp/pa200-swapfile.lock');
+			const busy = (lock_pid != null && access(`/proc/${lock_pid}`));
+			const state = read_str('/tmp/pa200-swapfile.state') ?? 'idle';
+			const log = trim(run_cmd('tail -n 30 /tmp/pa200-swapfile.log 2>/dev/null'));
+
+			let max_safe_mb = disk_avail_mb + file_size_mb - 512;
+			if (max_safe_mb < 0) max_safe_mb = 0;
+
+			return {
+				path,
+				enabled: cfg_enabled || active,
+				active,
+				configured_mb: cfg_size_mb > 0 ? cfg_size_mb : (file_size_mb || 1024),
+				file_size_mb,
+				active_size_mb,
+				active_used_mb,
+				disk_avail_mb,
+				max_safe_mb,
+				busy,
+				state,
+				log
+			};
+		}
+	},
+
+	configureSwapfile: {
+		args: { enabled: 1, size_mb: 1024 },
+		call: function(req) {
+			const enabled = int(req.args?.enabled ?? 0) ? 1 : 0;
+			const size_mb = int(req.args?.size_mb ?? 1024);
+
+			if (enabled && (size_mb < 64 || size_mb > 8192))
+				return { ok: false, error: 'Swapfile size must be between 64 MB and 8192 MB' };
+
+			const lock_pid = read_int('/tmp/pa200-swapfile.lock');
+			if (lock_pid != null && access(`/proc/${lock_pid}`))
+				return { ok: false, error: 'A swapfile operation is already running' };
+
+			writefile('/tmp/pa200-swapfile.log', enabled ? `Configuring /swapfile (${size_mb} MB)...\n` : 'Disabling and removing /swapfile...\n');
+			writefile('/tmp/pa200-swapfile.state', `running:${enabled}:${size_mb}\n`);
+			run_cmd(`( echo $$ > /tmp/pa200-swapfile.lock; /usr/sbin/pa200-swapfile apply ${enabled} ${size_mb} > /tmp/pa200-swapfile.log 2>&1; RC=$?; if [ $RC -eq 0 ]; then echo "done:${enabled}:${size_mb}" > /tmp/pa200-swapfile.state; else echo "error:${enabled}:${size_mb}" > /tmp/pa200-swapfile.state; fi; rm -f /tmp/pa200-swapfile.lock ) >/dev/null 2>&1 &`);
+
+			return { ok: true, async: true, enabled: enabled == 1, size_mb };
 		}
 	}
 };

@@ -80,8 +80,11 @@ case "$CMD" in
 	backup)
 		mkdir -p "$MNT/pa200-backup"
 		HOST="$(uci -q get system.@system[0].hostname || echo pa200)"
+		TMP_BAK="/tmp/pa200-backup-$$.tar.gz"
 		OUT="$MNT/pa200-backup/openwrt-config-${HOST}-$(date +%Y%m%d-%H%M%S).tar.gz"
-		sysupgrade -b "$OUT"
+		sysupgrade -b "$TMP_BAK"
+		cp -f "$TMP_BAK" "$OUT"
+		rm -f "$TMP_BAK"
 		sync
 		echo "BACKUP_OK:$OUT"
 		;;
