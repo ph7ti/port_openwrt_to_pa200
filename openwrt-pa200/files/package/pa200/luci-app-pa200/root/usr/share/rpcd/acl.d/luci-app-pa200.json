@@ -11,6 +11,7 @@
 					"getUsbStatus",
 					"getUsbActionStatus",
 					"getLxcOverview",
+					"getLxcApps",
 					"getLxcProvisionStatus",
 					"getLxcCheckConfig",
 					"lxcGetConfig",
@@ -49,6 +50,8 @@
 					"runUsbAction",
 					"lxcAction",
 					"lxcProvision",
+					"syncLxcApps",
+					"deployLxcApp",
 					"lxcSaveConfig",
 					"lxcExec",
 					"configureSwapfile"

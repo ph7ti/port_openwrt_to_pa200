@@ -204,6 +204,15 @@ function buildTable(ov, onAction, onRefresh) {
 		} else if (isFrz) {
 			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-apply', 'click': function () { onAction(c.name, 'unfreeze'); } }, _('Unfreeze')));
 		} else {
+			if (c.app && c.app.web_port && c.ips && c.ips.length) {
+				const webUrl = (c.app.web_proto || 'http') + '://' + c.ips[0] + ':' + c.app.web_port + (c.app.web_path || '/');
+				btns.push(E('a', {
+					'class': 'btn cbi-button cbi-button-apply',
+					'href': webUrl,
+					'target': '_blank',
+					'rel': 'noopener'
+				}, _('Web UI')));
+			}
 			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-apply', 'click': function () { openConsoleModal(c.name); } }, _('Console')));
 			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-action', 'click': function () { openExecModal(c.name); } }, _('Exec')));
 			btns.push(E('button', { 'class': 'btn cbi-button cbi-button-action', 'click': function () { onAction(c.name, 'restart'); } }, _('Restart')));
@@ -232,7 +241,9 @@ function buildTable(ov, onAction, onRefresh) {
 			E('td', { 'class': 'td' }, [
 				E('strong', {}, c.name),
 				E('br'),
-				badge(c.arch || 'mips64', 'info')
+				badge(c.arch || 'mips64', 'info'),
+				c.app && c.app.name ? ' ' : '',
+				c.app && c.app.name ? badge(c.app.name, 'ok') : E('span', {})
 			]),
 			E('td', { 'class': 'td' }, [
 				badge(c.state, stCls),
@@ -314,13 +325,14 @@ return view.extend({
 		root.appendChild(E('link', { 'rel': 'stylesheet', 'href': L.resource('pa200/pa200.css') }));
 		root.appendChild(E('div', { 'class': 'pa200-header-bar' }, [
 			E('div', { 'class': 'pa200-title-block' }, [
-				E('h2', {}, _('PA-200 LXC Containers (v5.0.2)')),
+				E('h2', {}, _('PA-200 LXC Containers (v5.1.0)')),
 				E('div', { 'class': 'pa200-subtitle' }, _('Native MIPS64 Big-Endian + MIPS32 O32 container host on Cavium CN6320'))
 			]),
 			E('div', { 'class': 'pa200-actions-bar' }, [
-				E('a', { 'class': 'btn cbi-button cbi-button-apply', 'href': L.url('admin/containers/create') }, _('+ Provision Container')),
+				E('a', { 'class': 'btn cbi-button cbi-button-apply', 'href': L.url('admin/containers/apps') }, _('App Store / Scripts')),
+				E('a', { 'class': 'btn cbi-button cbi-button-action', 'href': L.url('admin/containers/create') }, _('+ Custom OS')),
 				E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/services/ttyd/ttyd') }, _('Web Terminal')),
-				E('button', { 'class': 'btn cbi-button cbi-button-action', 'click': refresh }, _('Refresh'))
+				E('button', { 'class': 'btn cbi-button', 'click': refresh }, _('Refresh'))
 			])
 		]));
 		root.appendChild(bodyBox);

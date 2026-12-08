@@ -86,22 +86,26 @@ if [ -d "$LXC_PATH/$NAME" ]; then
 	exit 1
 fi
 
-if [ -f "$LOCK_FILE" ]; then
-	OLD_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
-	if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
-		echo "ERROR: Another provisioning task is already running (PID $OLD_PID)."
-		exit 1
+if [ "${PA200_SKIP_LOCK:-0}" != "1" ]; then
+	if [ -f "$LOCK_FILE" ]; then
+		OLD_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
+		if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+			echo "ERROR: Another provisioning task is already running (PID $OLD_PID)."
+			exit 1
+		fi
 	fi
+	echo "$$" > "$LOCK_FILE"
+	echo "running:$NAME:$DISTRO" > "$STATE_FILE"
 fi
-
-echo "$$" > "$LOCK_FILE"
-echo "running:$NAME:$DISTRO" > "$STATE_FILE"
 
 TMP_TAR="/tmp/pa200_lxc_${NAME}_$$.tar"
 finish_fail() {
-	rm -f "$TMP_TAR" "$LOCK_FILE"
+	rm -f "$TMP_TAR"
 	umount "$LXC_PATH/$NAME/rootfs/proc" 2>/dev/null || true
-	echo "error:$NAME:$DISTRO" > "$STATE_FILE"
+	if [ "${PA200_SKIP_LOCK:-0}" != "1" ]; then
+		rm -f "$LOCK_FILE"
+		echo "error:$NAME:$DISTRO" > "$STATE_FILE"
+	fi
 }
 trap 'finish_fail' ERR INT TERM
 
@@ -158,13 +162,60 @@ ROOTFS="$LXC_PATH/$NAME/rootfs"
 
 case "$DISTRO" in
 	openwrt)
-		URL="${CUSTOM_URL:-https://downloads.openwrt.org/releases/24.10.0/targets/octeon/generic/openwrt-24.10.0-octeon-generic-rootfs.tar.gz}"
-		download_or_copy "$URL" "$TMP_TAR"
-		log "Extracting OpenWrt 24.10 rootfs..."
-		tar -xzpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
-		rm -f "$TMP_TAR"
+		CACHE_DIR="$LXC_PATH/.cache"
+		CACHE_TAR="$CACHE_DIR/openwrt-24.10.8-mips64-rootfs.tar.gz"
+		if [ -n "$CUSTOM_URL" ]; then
+			download_or_copy "$CUSTOM_URL" "$TMP_TAR"
+			log "Extracting custom OpenWrt rootfs..."
+			tar -xzpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
+			rm -f "$TMP_TAR"
+		elif [ -f "$CACHE_TAR" ]; then
+			log "Using cached OpenWrt 24.10.8 mips64 container rootfs ($CACHE_TAR)..."
+			tar -xzpf "$CACHE_TAR" -C "$ROOTFS" --numeric-owner
+		else
+			URL="https://downloads.openwrt.org/releases/24.10.8/targets/octeon/generic/openwrt-24.10.8-octeon-generic-ubnt_edgerouter-lite-squashfs-sysupgrade.tar"
+			download_or_copy "$URL" "$TMP_TAR"
+			SQ_DIR="/tmp/pa200_sq_${NAME}_$$"
+			SQ_MNT="/tmp/pa200_sqmnt_${NAME}_$$"
+			mkdir -p "$SQ_DIR" "$SQ_MNT"
+			log "Extracting OpenWrt 24.10.8 squashfs rootfs..."
+			tar -xf "$TMP_TAR" -C "$SQ_DIR"
+			rm -f "$TMP_TAR"
+			SQ_IMG="$(ls -1 "$SQ_DIR"/sysupgrade-*/root 2>/dev/null | head -n 1 || true)"
+			if [ -z "$SQ_IMG" ] || [ ! -f "$SQ_IMG" ]; then
+				rm -rf "$SQ_DIR" "$SQ_MNT"
+				log "ERROR: Could not locate squashfs root image inside OpenWrt archive."
+				finish_fail
+				exit 1
+			fi
+			mount -t squashfs -o loop,ro "$SQ_IMG" "$SQ_MNT"
+			cp -a "$SQ_MNT/." "$ROOTFS/"
+			umount "$SQ_MNT"
+			rm -rf "$SQ_DIR" "$SQ_MNT"
 
-		mkdir -p "$ROOTFS/etc/config"
+			# Strip host-router scripts so container never runs rogue DHCP/firewall or board hw init
+			rm -f "$ROOTFS"/etc/board.d/* \
+			      "$ROOTFS"/etc/uci-defaults/* \
+			      "$ROOTFS"/etc/rc.d/*dnsmasq* \
+			      "$ROOTFS"/etc/rc.d/*odhcpd* \
+			      "$ROOTFS"/etc/rc.d/*firewall* \
+			      "$ROOTFS"/etc/rc.d/*sysfixtime* \
+			      "$ROOTFS"/etc/rc.d/*led* 2>/dev/null || true
+			mkdir -p "$ROOTFS/tmp" "$ROOTFS/var/lock" "$ROOTFS/var/run" "$ROOTFS/dev" "$ROOTFS/proc" "$ROOTFS/sys"
+			chmod 1777 "$ROOTFS/tmp"
+
+			# Save clean base rootfs cache (~4 MB) so future deploys take ~1 second
+			mkdir -p "$CACHE_DIR"
+			log "Caching clean OpenWrt 24.10.8 mips64 rootfs -> $CACHE_TAR"
+			tar --numeric-owner -czpf "$CACHE_TAR" -C "$ROOTFS" . || rm -f "$CACHE_TAR"
+		fi
+
+		mkdir -p "$ROOTFS/etc/config" "$ROOTFS/etc/init.d"
+		cat > "$ROOTFS/etc/config/system" <<EOF
+config system
+	option hostname '${NAME}'
+	option timezone 'UTC'
+EOF
 		if [ "$IP_CFG" = "dhcp" ]; then
 			cat > "$ROOTFS/etc/config/network" <<'EOF'
 config interface 'loopback'
@@ -332,7 +383,8 @@ lxc.cgroup2.cpuset.cpus = ${CPUS}
 # Autostart on boot (lxc-auto)
 lxc.start.auto = ${AUTOSTART}
 
-# Console & PTYs
+# Console, PTYs & standard proc/sys/cgroup mounts
+lxc.mount.auto = proc:mixed sys:ro cgroup:mixed
 lxc.tty.max = 4
 lxc.pty.max = 1024
 lxc.console.path = none
@@ -359,7 +411,9 @@ if [ "$START_NOW" = "1" ] && command -v lxc-start >/dev/null 2>&1; then
 	lxc-info -n "$NAME" 2>&1 || true
 fi
 
-rm -f "$LOCK_FILE"
-echo "done:$NAME:$DISTRO" > "$STATE_FILE"
+if [ "${PA200_SKIP_LOCK:-0}" != "1" ]; then
+	rm -f "$LOCK_FILE"
+	echo "done:$NAME:$DISTRO" > "$STATE_FILE"
+fi
 log "=== SUCCESS: Container '$NAME' is ready! ==="
 exit 0

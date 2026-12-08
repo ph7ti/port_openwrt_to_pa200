@@ -1,0 +1,327 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 Community Scripts / LXC App Store Deploy Engine (v5.1.0)
+# Usage:
+#   pa200-app-deploy list
+#   pa200-app-deploy sync
+#   pa200-app-deploy install <app-id> [options]
+
+set -eu
+
+LXC_PATH="/srv/lxc"
+BUILTIN_DIR="/usr/share/pa200-scripts"
+SYNC_DIR="/srv/lxc/.pa200-scripts"
+RAW_BASE="https://raw.githubusercontent.com/ph7ti/port_openwrt_to_pa200/main/community-scripts"
+LOCK_FILE="/tmp/pa200-lxc-provision.lock"
+STATE_FILE="/tmp/pa200-lxc-provision.state"
+
+log() {
+	echo "[$(date +%H:%M:%S)] $*"
+}
+
+active_catalog_dir() {
+	if [ -f "$SYNC_DIR/catalog.json" ]; then
+		echo "$SYNC_DIR"
+	else
+		echo "$BUILTIN_DIR"
+	fi
+}
+
+usage() {
+	cat <<'EOF'
+PA-200 Community Scripts / LXC App Deployer (v5.1.0)
+
+Commands:
+  pa200-app-deploy list
+  pa200-app-deploy sync
+  pa200-app-deploy install <app-id> [options]
+
+Install Options:
+  --name <name>         Container name (default from catalog)
+  --bridge <br-lan>     Host bridge (default: br-lan)
+  --ip <dhcp|CIDR>      IPv4 config (default: dhcp)
+  --gw <ip>             Default gateway (default: 192.168.1.1)
+  --dns <ip[,ip2]>      DNS server(s) separate from gateway (default: 1.1.1.1)
+  --ram <size>          Memory limit (default from catalog, e.g. 512M)
+  --cpus <0-1|0|1>      CPU affinity (default from catalog, e.g. 0-1)
+  --autostart <0|1>     Auto-start on PA-200 boot (default: 0)
+EOF
+}
+
+CMD="${1:-}"
+[ -n "$CMD" ] || { usage; exit 1; }
+shift
+
+case "$CMD" in
+	-h|--help)
+		usage
+		exit 0
+		;;
+
+	list)
+		CAT_DIR="$(active_catalog_dir)"
+		ucode -e '
+			import { readfile } from "fs";
+			const c = json(readfile(ARGV[0]) ?? "{}");
+			printf("Catalog: %s (v%s, updated %s)\n\n", ARGV[0], c.catalog_version ?? "?", c.updated_at ?? "?");
+			printf("%-18s %-18s %-8s %-6s %s\n", "APP ID", "CATEGORY", "DISTRO", "RAM", "NAME");
+			printf("%-18s %-18s %-8s %-6s %s\n", "------", "--------", "------", "---", "----");
+			for (let a in (c.apps ?? []))
+				printf("%-18s %-18s %-8s %-6s %s\n", a.id, a.category, a.distro, a.default_ram, a.name);
+		' "$CAT_DIR/catalog.json"
+		exit 0
+		;;
+
+	sync)
+		log "Syncing PA-200 Community Scripts catalog from GitHub..."
+		TMP_DIR="/tmp/pa200_scripts_sync_$$"
+		mkdir -p "$TMP_DIR/apps"
+		trap 'rm -rf "$TMP_DIR"' EXIT
+
+		if ! curl -fsSL --connect-timeout 15 --retry 2 "$RAW_BASE/catalog.json" -o "$TMP_DIR/catalog.json"; then
+			echo "ERROR: Failed to download catalog.json from GitHub ($RAW_BASE/catalog.json)."
+			exit 1
+		fi
+
+		IDS="$(ucode -e '
+			import { readfile } from "fs";
+			const raw = readfile(ARGV[0]);
+			let c;
+			try { c = json(raw); } catch (e) { exit(1); }
+			if (!c || type(c.apps) != "array" || !length(c.apps)) exit(1);
+			for (let a in c.apps) {
+				if (match(a.id ?? "", /^[a-z0-9][a-z0-9_-]{0,31}$/))
+					print(a.id + "\n");
+			}
+		' "$TMP_DIR/catalog.json")" || {
+			echo "ERROR: Downloaded catalog.json is invalid JSON."
+			exit 1
+		}
+
+		COUNT=0
+		for id in $IDS; do
+			if curl -fsSL --connect-timeout 15 --retry 2 "$RAW_BASE/apps/${id}.sh" -o "$TMP_DIR/apps/${id}.sh"; then
+				chmod 755 "$TMP_DIR/apps/${id}.sh"
+				COUNT=$((COUNT + 1))
+			else
+				log "WARN: Failed to download recipe apps/${id}.sh"
+			fi
+		done
+
+		mkdir -p "$SYNC_DIR/apps"
+		cp -f "$TMP_DIR/catalog.json" "$SYNC_DIR/catalog.json"
+		cp -f "$TMP_DIR/apps/"*.sh "$SYNC_DIR/apps/" 2>/dev/null || true
+		date -u +"%Y-%m-%dT%H:%M:%SZ" > "$SYNC_DIR/.synced_at"
+		log "SYNC_OK: Synced $COUNT app recipes into $SYNC_DIR"
+		exit 0
+		;;
+
+	install)
+		APP_ID="${1:-}"
+		[ -n "$APP_ID" ] || { echo "ERROR: Missing <app-id>."; usage; exit 1; }
+		shift
+
+		if ! echo "$APP_ID" | grep -qE '^[a-z0-9][a-z0-9_-]{0,31}$'; then
+			echo "ERROR: Invalid app ID '$APP_ID'."
+			exit 1
+		fi
+
+		NAME=""
+		BRIDGE="br-lan"
+		IP_CFG="dhcp"
+		GW_CFG="192.168.1.1"
+		DNS_CFG="1.1.1.1"
+		RAM_LIMIT=""
+		CPUS=""
+		AUTOSTART="0"
+
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--name) shift; NAME="${1:-}" ;;
+				--bridge) shift; BRIDGE="${1:-}" ;;
+				--ip) shift; IP_CFG="${1:-}" ;;
+				--gw) shift; GW_CFG="${1:-}" ;;
+				--dns) shift; DNS_CFG="${1:-}" ;;
+				--ram) shift; RAM_LIMIT="${1:-}" ;;
+				--cpus) shift; CPUS="${1:-}" ;;
+				--autostart) shift; AUTOSTART="${1:-0}" ;;
+				*) echo "ERROR: Unknown option: $1"; exit 1 ;;
+			esac
+			shift
+		done
+
+		CAT_DIR="$(active_catalog_dir)"
+		CAT_FILE="$CAT_DIR/catalog.json"
+		[ -f "$CAT_FILE" ] || { echo "ERROR: Catalog not found at $CAT_FILE."; exit 1; }
+
+		# Extract app metadata safely via ucode
+		APP_META="$(ucode -e '
+			import { readfile } from "fs";
+			const c = json(readfile(ARGV[0]) ?? "{}");
+			const id = ARGV[1];
+			let app = null;
+			for (let a in (c.apps ?? [])) {
+				if (a.id == id) { app = a; break; }
+			}
+			if (!app) exit(1);
+			const q = (s) => "'"'"'" + replace(sprintf("%s", s ?? ""), /'"'"'/g, "'"'"'\\'"'"''"'"'") + "'"'"'";
+			printf("APP_NAME=%s\n", q(app.name));
+			printf("APP_CAT=%s\n", q(app.category));
+			printf("APP_DISTRO=%s\n", q(app.distro ?? "openwrt"));
+			printf("APP_ARCH=%s\n", q(app.arch ?? "mips64"));
+			printf("APP_DEF_NAME=%s\n", q(app.default_name ?? id));
+			printf("APP_DEF_RAM=%s\n", q(app.default_ram ?? "512M"));
+			printf("APP_DEF_CPUS=%s\n", q(app.default_cpus ?? "0-1"));
+			printf("APP_NEEDS_TUN=%s\n", app.needs_tun ? "1" : "0");
+			printf("APP_WEB_PROTO=%s\n", q(app.web_proto ?? ""));
+			printf("APP_WEB_PORT=%d\n", int(app.web_port ?? 0));
+			printf("APP_WEB_PATH=%s\n", q(app.web_path ?? "/"));
+		' "$CAT_FILE" "$APP_ID")" || {
+			echo "ERROR: App '$APP_ID' not found in catalog ($CAT_FILE)."
+			exit 1
+		}
+		eval "$APP_META"
+
+		RECIPE="$CAT_DIR/apps/${APP_ID}.sh"
+		if [ ! -f "$RECIPE" ] && [ -f "$BUILTIN_DIR/apps/${APP_ID}.sh" ]; then
+			RECIPE="$BUILTIN_DIR/apps/${APP_ID}.sh"
+		fi
+		[ -f "$RECIPE" ] || { echo "ERROR: Recipe script not found: $RECIPE"; exit 1; }
+
+		NAME="${NAME:-$APP_DEF_NAME}"
+		RAM_LIMIT="${RAM_LIMIT:-$APP_DEF_RAM}"
+		CPUS="${CPUS:-$APP_DEF_CPUS}"
+
+		if ! echo "$NAME" | grep -qE '^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$'; then
+			echo "ERROR: Invalid container name '$NAME'."
+			exit 1
+		fi
+		if [ -d "$LXC_PATH/$NAME" ]; then
+			echo "ERROR: Container '$NAME' already exists at $LXC_PATH/$NAME."
+			exit 1
+		fi
+
+		if [ -f "$LOCK_FILE" ]; then
+			OLD_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
+			if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+				echo "ERROR: Another provisioning task is already running (PID $OLD_PID)."
+				exit 1
+			fi
+		fi
+
+		echo "$$" > "$LOCK_FILE"
+		echo "running:${NAME}:${APP_ID}" > "$STATE_FILE"
+
+		cleanup_err() {
+			rm -f "$LOCK_FILE"
+			echo "error:${NAME}:${APP_ID}" > "$STATE_FILE"
+		}
+		trap 'cleanup_err' ERR INT TERM
+
+		log "=== PA-200 App Store Deploy: ${APP_NAME} (${APP_ID}) -> container '${NAME}' ==="
+		log "Base: ${APP_DISTRO} (${APP_ARCH}) | RAM=${RAM_LIMIT} | CPUs=${CPUS} | IP=${IP_CFG} | GW=${GW_CFG} | DNS=${DNS_CFG:-dhcp}"
+
+		# Step 1: Provision base container rootfs & LXC config (stopped first so we can inject TUN if needed)
+		PA200_SKIP_LOCK=1 /usr/sbin/pa200-lxc-provision \
+			--name "$NAME" \
+			--distro "$APP_DISTRO" \
+			--arch "$APP_ARCH" \
+			--bridge "$BRIDGE" \
+			--ip "$IP_CFG" \
+			--gw "$GW_CFG" \
+			--dns "$DNS_CFG" \
+			--ram "$RAM_LIMIT" \
+			--cpus "$CPUS" \
+			--autostart "$AUTOSTART" \
+			--start-now 0
+
+		# Step 2: Optional /dev/net/tun pass-through for VPN containers (e.g. Tailscale)
+		if [ "$APP_NEEDS_TUN" = "1" ]; then
+			log "Enabling /dev/net/tun device pass-through in $LXC_PATH/$NAME/config..."
+			cat >> "$LXC_PATH/$NAME/config" <<'TUNEOF'
+
+# TUN device pass-through for VPN apps
+lxc.cgroup2.devices.allow = c 10:200 rwm
+lxc.mount.entry = /dev/net/tun dev/net/tun none bind,create=file 0 0
+TUNEOF
+		fi
+
+		# Step 3: Boot container and wait for network connectivity
+		log "Starting container '${NAME}'..."
+		lxc-start -n "$NAME" -d
+
+		CT_IP=""
+		log "Waiting for container network interface eth0..."
+		for i in $(seq 1 35); do
+			CT_IP="$(lxc-info -n "$NAME" -iH 2>/dev/null | head -n 1 || true)"
+			if [ -n "$CT_IP" ]; then
+				log "Container '${NAME}' obtained IP: ${CT_IP}"
+				break
+			fi
+			sleep 1
+		done
+		sleep 2
+
+		# Ensure DNS works inside running container (note: OpenWrt /tmp is tmpfs!)
+		if [ -n "$DNS_CFG" ]; then
+			DNS_LINES=""
+			for ns in $(echo "$DNS_CFG" | tr ',' ' '); do
+				DNS_LINES="${DNS_LINES}nameserver ${ns}
+"
+			done
+			printf '%s' "$DNS_LINES" | lxc-attach -n "$NAME" -- /bin/sh -c 'cat > /tmp/resolv.conf; [ -L /etc/resolv.conf ] || cp /tmp/resolv.conf /etc/resolv.conf' 2>/dev/null || true
+		fi
+
+		# Step 4: Execute community recipe inside the running container (use /root, not /tmp which is tmpfs)
+		log "Running community recipe: ${RECIPE}"
+		mkdir -p "$LXC_PATH/$NAME/rootfs/root"
+		cp "$RECIPE" "$LXC_PATH/$NAME/rootfs/root/.pa200-app-install.sh"
+		chmod 755 "$LXC_PATH/$NAME/rootfs/root/.pa200-app-install.sh"
+		lxc-attach -n "$NAME" --clear-env -- env \
+			PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+			HOME="/root" \
+			TERM="xterm" \
+			/bin/sh /root/.pa200-app-install.sh
+		rm -f "$LXC_PATH/$NAME/rootfs/root/.pa200-app-install.sh"
+
+		# Step 5: Persist app metadata for LuCI Containers view (badge + Open Web UI button)
+		ucode -e '
+			import { writefile } from "fs";
+			const meta = {
+				id: ARGV[1],
+				name: ARGV[2],
+				category: ARGV[3],
+				distro: ARGV[4],
+				web_proto: ARGV[5],
+				web_port: int(ARGV[6]),
+				web_path: ARGV[7],
+				installed_at: ARGV[8]
+			};
+			writefile(ARGV[0], sprintf("%J\n", meta));
+		' "$LXC_PATH/$NAME/.pa200-app.json" \
+			"$APP_ID" "$APP_NAME" "$APP_CAT" "$APP_DISTRO" \
+			"$APP_WEB_PROTO" "$APP_WEB_PORT" "$APP_WEB_PATH" \
+			"$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+		CT_IP="$(lxc-info -n "$NAME" -iH 2>/dev/null | head -n 1 || echo "$CT_IP")"
+		log "================================================================"
+		log "SUCCESS: ${APP_NAME} deployed in container '${NAME}'!"
+		[ -n "$CT_IP" ] && log "Container IP : ${CT_IP}"
+		if [ "${APP_WEB_PORT:-0}" -gt 0 ] && [ -n "$CT_IP" ]; then
+			log "Web UI URL   : ${APP_WEB_PROTO:-http}://${CT_IP}:${APP_WEB_PORT}${APP_WEB_PATH:-/}"
+		fi
+		log "Console      : Click 'Console' in LuCI or run 'lxc-attach -n ${NAME}'"
+		log "================================================================"
+
+		trap - ERR INT TERM
+		rm -f "$LOCK_FILE"
+		echo "done:${NAME}:${APP_ID}" > "$STATE_FILE"
+		exit 0
+		;;
+
+	*)
+		echo "ERROR: Unknown command '$CMD'."
+		usage
+		exit 1
+		;;
+esac

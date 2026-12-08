@@ -1,0 +1,95 @@
+# PA-200 Community Scripts / LXC App Store (`v5.1.0`)
+
+> [Back to README](../README.md) | [LXC Containers Guide](LXC_CONTAINERS.md)
+
+Inspired by [Proxmox VE Helper-Scripts](https://community-scripts.org/), **PA-200 Community Scripts** lets you deploy isolated, ready-to-use self-hosted services inside native **MIPS64 Big-Endian LXC containers** in a single click — either from the LuCI web UI (**Containers (LXC) → App Store / Scripts**) or via CLI (`pa200-app-deploy`).
+
+---
+
+## 1. How It Works
+
+1. **Built-in + Live GitHub Catalog:**
+   - Every firmware image includes an offline snapshot in `/usr/share/pa200-scripts/`.
+   - Clicking **Sync Catalog (GitHub)** (or running `pa200-app-deploy sync`) downloads the latest [`community-scripts/catalog.json`](../community-scripts/catalog.json) and recipe scripts from GitHub into `/srv/lxc/.pa200-scripts/` — so new community apps become available **without reflashing firmware**.
+2. **1-Click Automated Deployment:**
+   - Creates a lightweight isolated base container (`OpenWrt 24.10 mips64`, ~4 MB base, or `Alpine`/`Gentoo` for future recipes).
+   - Configures network (`dhcp` or static IP), **separate Gateway & DNS Server(s)**, cgroup2 memory/CPU limits, optional `/dev/net/tun` pass-through (for VPN containers like Tailscale), and autostart.
+   - Runs `community-scripts/apps/<app-id>.sh` inside the container via `lxc-attach`.
+   - Saves app metadata in `/srv/lxc/<name>/.pa200-app.json` so **Containers (LXC)** displays the app badge and a direct **Web UI** button alongside the auto-attach **Console**.
+
+---
+
+## 2. CLI Usage (`pa200-app-deploy`)
+
+```sh
+# List all available apps in the active catalog
+pa200-app-deploy list
+
+# Sync the latest community scripts from GitHub
+pa200-app-deploy sync
+
+# Deploy AdGuard Home with a static IP and custom DNS
+pa200-app-deploy install adguardhome \
+  --name adguard \
+  --ip 192.168.1.53/24 \
+  --gw 192.168.1.1 \
+  --dns 1.1.1.1 \
+  --ram 512M \
+  --autostart 1
+
+# Deploy Mosquitto MQTT broker with DHCP
+pa200-app-deploy install mosquitto --name mqtt --autostart 1
+```
+
+---
+
+## 3. Curated Initial Catalog (17 Native `mips64_octeonplus` Services)
+
+| Category | App ID | Service | Default RAM | Default Ports / Web UI |
+| :--- | :--- | :--- | :--- | :--- |
+| **DNS & Privacy** | `adguardhome` | AdGuard Home | 512M | `53/udp,tcp`, Web `:3000` → `:80` |
+| **DNS & Privacy** | `unbound-dnscrypt` | Unbound + DNSCrypt-Proxy2 | 256M | `53/udp,tcp` |
+| **DNS & Privacy** | `squid-proxy` | Squid Caching Proxy | 512M | `3128/tcp` |
+| **DNS & Privacy** | `tor-privoxy` | Tor + Privoxy Gateway | 256M | `8118/tcp` (HTTP), `9050/tcp` (SOCKS5) |
+| **Web & Dev** | `nginx-php8` | Nginx SSL + PHP 8.3 (LEMP) | 512M | Web `:80` / `:443` |
+| **Web & Dev** | `git-server` | Git Server (OpenSSH + HTTP) | 256M | `22/tcp` |
+| **Web & Dev** | `python3-box` | Python 3.11 Automation Box | 512M | `22/tcp` |
+| **Databases** | `postgresql` | PostgreSQL 15 | 1024M | `5432/tcp` |
+| **Databases** | `mariadb` | MariaDB 11.4 LTS | 1024M | `3306/tcp` |
+| **Databases** | `redis` | Redis 6 | 512M | `6379/tcp` |
+| **IoT & Monitoring** | `mosquitto` | Eclipse Mosquitto MQTT | 256M | `1883/tcp`, `9001/tcp` |
+| **IoT & Monitoring** | `netdata` | Netdata Real-Time Monitor | 512M | Web `:19999` |
+| **Files & Media** | `syncthing` | Syncthing P2P File Sync | 512M | Web `:8384`, `22000/tcp,udp` |
+| **Files & Media** | `transmission` | Transmission Web BitTorrent | 512M | Web `:9091/transmission/web/` |
+| **VPN & Network** | `tailscale` | Tailscale Mesh / Subnet Node | 256M | `41641/udp` (`/dev/net/tun` auto-enabled) |
+| **VPN & Network** | `cloudflared` | Cloudflare Zero-Trust Tunnel | 256M | Outbound only |
+| **VPN & Network** | `freeradius` | FreeRADIUS 3 (802.1X / VPN) | 256M | `1812/udp`, `1813/udp` |
+
+---
+
+## 4. Contributing New Recipes (OpenWrt, Alpine, or Gentoo)
+
+Adding a new service takes just **2 files** (no firmware rebuild required!):
+
+1. **Create `community-scripts/apps/<app-id>.sh`** (executable POSIX `sh` script that installs and enables the service inside the container and writes `/root/PA200_APP_INFO.txt`).
+2. **Add an entry to `community-scripts/catalog.json`:**
+   ```json
+   {
+     "id": "my-service",
+     "name": "My Service",
+     "category": "Web & Dev",
+     "distro": "openwrt",
+     "arch": "mips64",
+     "default_name": "my-service",
+     "default_ram": "512M",
+     "default_cpus": "0-1",
+     "ports": ["8080/tcp"],
+     "web_proto": "http",
+     "web_port": 8080,
+     "web_path": "/",
+     "description": "Short one-line summary of what this container provides."
+   }
+   ```
+   - Set `"distro": "alpine"` or `"distro": "gentoo"` to build recipes using Alpine 3.14 (`apk`) or Gentoo (`emerge`) base images.
+   - Set `"needs_tun": true` if the service requires `/dev/net/tun` inside the container.
+3. Merge to `main` — every PA-200 immediately receives the new script when clicking **Sync Catalog (GitHub)**!

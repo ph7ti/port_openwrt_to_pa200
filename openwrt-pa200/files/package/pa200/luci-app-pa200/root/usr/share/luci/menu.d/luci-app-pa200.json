@@ -84,9 +84,18 @@
 		}
 	},
 
+	"admin/containers/apps": {
+		"title": "App Store / Scripts",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "pa200/lxc_apps"
+		}
+	},
+
 	"admin/containers/create": {
 		"title": "Provision / Create",
-		"order": 2,
+		"order": 3,
 		"action": {
 			"type": "view",
 			"path": "pa200/lxc_create"
@@ -95,7 +104,7 @@
 
 	"admin/containers/settings": {
 		"title": "Settings & Console",
-		"order": 3,
+		"order": 4,
 		"action": {
 			"type": "view",
 			"path": "pa200/lxc_settings"
