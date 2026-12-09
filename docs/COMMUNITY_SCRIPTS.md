@@ -43,39 +43,91 @@ pa200-app-deploy install mosquitto --name mqtt --autostart 1
 
 ---
 
-## 3. Curated Catalog (29 Verified Native `mips64_octeonplus` Services)
+## 3. Curated Catalog (81 Verified Native `mips64_octeonplus` Services Across 10 Categories)
 
 | Category | App ID | Service | Default RAM | Default Ports / Web UI |
 | :--- | :--- | :--- | :--- | :--- |
-| **DNS & Privacy** | `adguardhome` | AdGuard Home | 512M | `53/udp,tcp`, Web `:3000` → `:80` |
-| **DNS & Privacy** | `unbound-dnscrypt` | Unbound + DNSCrypt-Proxy2 | 256M | `53/udp,tcp` |
-| **DNS & Privacy** | `powerdns` | PowerDNS Authoritative (SQLite3 + API) | 256M | `53/udp,tcp`, Web/API `:8081` |
-| **DNS & Privacy** | `squid-proxy` | Squid Caching Proxy | 512M | `3128/tcp` |
-| **DNS & Privacy** | `tor-privoxy` | Tor + Privoxy Gateway | 256M | `8118/tcp` (HTTP), `9050/tcp` (SOCKS5) |
-| **Web & Dev** | `nginx-php8` | Nginx SSL + PHP 8.3 (LEMP) | 512M | Web `:80` / `:443` |
-| **Web & Dev** | `git-server` | Git Server (OpenSSH + HTTP) | 256M | `22/tcp` |
-| **Web & Dev** | `python3-box` | Python 3.11 Automation Box | 512M | `22/tcp` |
-| **Productivity & Tools** | `homer` | Homer Homelab Dashboard | 128M | Web `:80` |
-| **Productivity & Tools** | `cyberchef` | CyberChef Offline Toolkit (GCHQ) | 128M | Web `:80` |
-| **Productivity & Tools** | `dokuwiki` | DokuWiki Technical Wiki (PHP 8.3) | 256M | Web `:80/install.php` |
-| **Productivity & Tools** | `privatebin` | PrivateBin Encrypted Pastebin | 256M | Web `:80` |
-| **Productivity & Tools** | `radicale` | Radicale 3 (CalDAV / CardDAV) | 256M | Web `:5232` |
-| **Productivity & Tools** | `freshrss` | FreshRSS News Aggregator | 256M | Web `:80` |
-| **Productivity & Tools** | `wallos` | Wallos Subscription Tracker | 256M | Web `:80` |
-| **Databases** | `postgresql` | PostgreSQL 15 | 1024M | `5432/tcp` |
+| **VPN & Network** | `chrony` | Chrony Stratum NTP Server | 128M | `123/udp` |
+| **VPN & Network** | `cloudflared` | Cloudflare Tunnel | 256M | - |
+| **VPN & Network** | `frp` | FRP Fast Reverse Proxy | 128M | `7000/tcp`, `7500/tcp` (Web `:7500/`) |
+| **VPN & Network** | `kea-dhcp` | ISC Kea DHCP4 + REST API | 256M | `67/udp`, `8000/tcp` |
+| **VPN & Network** | `keepalived` | Keepalived VRRP HA | 128M | - |
+| **VPN & Network** | `netbird` | NetBird Zero-Trust VPN | 256M | `51820/udp` |
+| **VPN & Network** | `ocserv` | OpenConnect SSL-VPN (ocserv) | 256M | `4443/tcp`, `4443/udp` |
+| **VPN & Network** | `softether` | SoftEther VPN 5 Server | 256M | `443/tcp`, `992/tcp`, `1194/udp`, `5555/tcp` |
+| **VPN & Network** | `tailscale` | Tailscale Mesh Node | 256M | `41641/udp` |
+| **VPN & Network** | `wireguard` | WireGuard Concentrator | 128M | `51820/udp` |
+| **VPN & Network** | `zerotier-one` | ZeroTier One SD-WAN | 256M | `9993/udp` |
+| **DNS & Privacy** | `adguardhome` | AdGuard Home | 512M | `53/udp`, `53/tcp`, `3000/tcp`, `80/tcp` (Web `:3000/`) |
+| **DNS & Privacy** | `bind9` | ISC BIND 9 DNS | 256M | `53/udp`, `53/tcp`, `953/tcp` |
+| **DNS & Privacy** | `knot-dns` | Knot DNS Authoritative | 256M | `53/udp`, `53/tcp` |
+| **DNS & Privacy** | `nextdns` | NextDNS Encrypted CLI | 128M | `53/udp`, `53/tcp` |
+| **DNS & Privacy** | `pdns-recursor` | PowerDNS Recursor | 256M | `53/udp`, `53/tcp`, `8082/tcp` (Web `:8082/`) |
+| **DNS & Privacy** | `powerdns` | PowerDNS Authoritative | 256M | `53/udp`, `53/tcp`, `8081/tcp` (Web `:8081/`) |
+| **DNS & Privacy** | `smartdns` | SmartDNS Dual-Stack | 128M | `53/udp`, `53/tcp` |
+| **DNS & Privacy** | `tor-snowflake` | Tor Snowflake Proxy | 128M | - |
+| **DNS & Privacy** | `unbound-dnscrypt` | Unbound + DNSCrypt-Proxy2 | 256M | `53/udp`, `53/tcp` |
+| **Proxy** | `haproxy` | HAProxy 3.0 Load Balancer | 256M | `80/tcp`, `8404/tcp` (Web `:8404/`) |
+| **Proxy** | `hev-socks5-server` | hev-socks5-server | 128M | `1080/tcp`, `1080/udp` |
+| **Proxy** | `sing-box` | sing-box Universal Proxy | 256M | `1080/tcp`, `9090/tcp` |
+| **Proxy** | `squid-proxy` | Squid Caching Proxy | 512M | `3128/tcp` |
+| **Proxy** | `tinyproxy` | Tinyproxy HTTP/HTTPS | 128M | `8888/tcp` |
+| **Proxy** | `tor-privoxy` | Tor + Privoxy Gateway | 256M | `8118/tcp`, `9050/tcp` |
+| **Proxy** | `xray-core` | Xray-core Proxy Platform | 256M | `1080/tcp`, `1081/tcp` |
+| **Productivity & Tools** | `baikal` | Baikal CalDAV/CardDAV | 256M | `80/tcp` (Web `:80/admin/`) |
+| **Productivity & Tools** | `cyberchef` | CyberChef (GCHQ) | 128M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `dokuwiki` | DokuWiki | 256M | `80/tcp` (Web `:80/install.php`) |
+| **Productivity & Tools** | `dolibarr` | Dolibarr ERP & CRM | 512M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `freshrss` | FreshRSS Aggregator | 256M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `grav` | Grav Flat-File CMS | 256M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `grocy` | Grocy Household ERP | 256M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `homer` | Homer Dashboard | 128M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `it-tools` | IT-Tools Swiss Knife | 128M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `librespeed` | LibreSpeed Speedtest | 128M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `miniflux` | Miniflux RSS + PostgreSQL | 512M | `8080/tcp` (Web `:8080/`) |
+| **Productivity & Tools** | `privatebin` | PrivateBin | 256M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `radicale` | Radicale 3 (CalDAV/CardDAV) | 256M | `5232/tcp` (Web `:5232/`) |
+| **Productivity & Tools** | `roundcube` | Roundcube Webmail | 256M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `rss-bridge` | RSS-Bridge Generator | 128M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `wallos` | Wallos Subscription Tracker | 256M | `80/tcp` (Web `:80/`) |
+| **Productivity & Tools** | `wordpress` | WordPress CMS + MariaDB | 512M | `80/tcp` (Web `:80/`) |
+| **Files & Media** | `aria2` | Aria2 + AriaNg Web UI | 256M | `80/tcp`, `6800/tcp` (Web `:80/`) |
+| **Files & Media** | `borgbackup` | BorgBackup SSH Repository | 256M | `22/tcp` |
+| **Files & Media** | `minidlna` | MiniDLNA UPnP Media | 256M | `8200/tcp`, `1900/udp` (Web `:8200/`) |
+| **Files & Media** | `openlist` | OpenList File Portal | 256M | `5244/tcp` (Web `:5244/`) |
+| **Files & Media** | `owntone` | OwnTone DAAP/AirPlay | 256M | `3689/tcp` (Web `:3689/`) |
+| **Files & Media** | `rclone` | Rclone Sync + Web UI | 256M | `5572/tcp` (Web `:5572/`) |
+| **Files & Media** | `restic-rest-server` | Restic REST Backup Server | 256M | `8000/tcp` (Web `:8000/metrics`) |
+| **Files & Media** | `samba4` | Samba 4 SMB/CIFS NAS | 256M | `445/tcp`, `139/tcp` |
+| **Files & Media** | `syncthing` | Syncthing File Sync | 512M | `8384/tcp`, `22000/tcp`, `22000/udp` (Web `:8384/`) |
+| **Files & Media** | `transmission` | Transmission Web | 512M | `9091/tcp`, `51413/tcp`, `51413/udp` (Web `:9091/transmission/web/`) |
+| **Files & Media** | `tvheadend` | Tvheadend IPTV & DVR | 512M | `9981/tcp`, `9982/tcp` (Web `:9981/`) |
+| **Monitoring & Alerts** | `apcupsd` | apcupsd APC UPS Daemon | 128M | `3551/tcp` |
+| **Monitoring & Alerts** | `asterisk` | Asterisk 20 IP-PBX VoIP | 256M | `5060/udp`, `5060/tcp` |
+| **Monitoring & Alerts** | `mumble` | uMurmur (Mumble VoIP) | 128M | `64738/tcp`, `64738/udp` |
+| **Monitoring & Alerts** | `netdata` | Netdata Real-Time Monitor | 512M | `19999/tcp` (Web `:19999/`) |
+| **Monitoring & Alerts** | `nut-ups` | NUT UPS Monitor Server | 128M | `3493/tcp` |
+| **Monitoring & Alerts** | `prometheus-exporter` | Prometheus Node Exporter | 128M | `9100/tcp` (Web `:9100/metrics`) |
+| **Monitoring & Alerts** | `telegraf` | Telegraf Metrics Agent | 256M | `9273/tcp` (Web `:9273/metrics`) |
+| **Monitoring & Alerts** | `vnstat` | vnStat 2 Bandwidth Monitor | 128M | - |
+| **Auth & Security** | `acme-ca` | acme.sh Auto TLS Client | 128M | - |
+| **Auth & Security** | `clamav` | ClamAV Antivirus Engine | 1024M | `3310/tcp` |
+| **Auth & Security** | `fail2ban` | Fail2Ban Intrusion Guard | 256M | - |
+| **Auth & Security** | `freeradius` | FreeRADIUS 3 Server | 256M | `1812/udp`, `1813/udp` |
+| **Auth & Security** | `openldap` | OpenLDAP Directory Server | 256M | `389/tcp`, `636/tcp` |
+| **Databases** | `adminer` | Adminer DB Web Manager | 128M | `80/tcp` (Web `:80/`) |
 | **Databases** | `mariadb` | MariaDB 11.4 LTS | 1024M | `3306/tcp` |
+| **Databases** | `memcached` | Memcached In-Memory Cache | 256M | `11211/tcp`, `11211/udp` |
+| **Databases** | `phpmyadmin` | phpMyAdmin Web UI | 256M | `80/tcp` (Web `:80/`) |
+| **Databases** | `postgresql` | PostgreSQL 15 | 1024M | `5432/tcp` |
 | **Databases** | `redis` | Redis 6 | 512M | `6379/tcp` |
-| **IoT & Monitoring** | `mosquitto` | Eclipse Mosquitto MQTT | 256M | `1883/tcp`, `9001/tcp` |
-| **IoT & Monitoring** | `netdata` | Netdata Real-Time Monitor | 512M | Web `:19999` |
-| **IoT & Monitoring** | `go2rtc` | go2rtc Camera Gateway (RTSP/WebRTC) | 256M | Web `:1984`, RTSP `:8554`, WebRTC `:8555` |
-| **Files & Media** | `syncthing` | Syncthing P2P File Sync | 512M | Web `:8384`, `22000/tcp,udp` |
-| **Files & Media** | `transmission` | Transmission Web BitTorrent | 512M | Web `:9091/transmission/web/` |
-| **Files & Media** | `openlist` | OpenList Unified File Portal | 256M | Web `:5244` |
-| **Files & Media** | `rclone` | Rclone Multi-Cloud Sync + React Web UI | 256M | Web `:5572` |
-| **VPN & Network** | `tailscale` | Tailscale Mesh / Subnet Node | 256M | `41641/udp` (`/dev/net/tun` auto-enabled) |
-| **VPN & Network** | `netbird` | NetBird Zero-Trust Mesh VPN | 256M | `51820/udp` (`/dev/net/tun` auto-enabled) |
-| **VPN & Network** | `cloudflared` | Cloudflare Zero-Trust Tunnel | 256M | Outbound only |
-| **VPN & Network** | `freeradius` | FreeRADIUS 3 (802.1X / VPN) | 256M | `1812/udp`, `1813/udp` |
+| **Automation & Scheduling** | `domoticz` | Domoticz Home Automation | 512M | `8080/tcp` (Web `:8080/`) |
+| **Automation & Scheduling** | `go2rtc` | go2rtc Camera Gateway | 256M | `1984/tcp`, `8554/tcp`, `8555/tcp`, `8555/udp` (Web `:1984/`) |
+| **Automation & Scheduling** | `mosquitto` | Eclipse Mosquitto MQTT | 256M | `1883/tcp`, `9001/tcp` |
+| **Automation & Scheduling** | `python3-box` | Python 3.11 Automation Box | 512M | `22/tcp` |
+| **Automation & Scheduling** | `tasmoadmin` | TasmoAdmin IoT Console | 256M | `80/tcp` (Web `:80/`) |
+| **Web & Dev** | `git-server` | Git Server (SSH + HTTP) | 256M | `22/tcp` |
+| **Web & Dev** | `nginx-php8` | Nginx + PHP 8.3 (LEMP) | 512M | `80/tcp`, `443/tcp` (Web `:80/`) |
 
 ---
 

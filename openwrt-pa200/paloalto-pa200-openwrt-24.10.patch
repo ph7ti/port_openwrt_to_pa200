@@ -41,7 +41,7 @@ index db99e02..e127fb0 100644
  		ubnt,usg)
  			move_config "/dev/sda1" "vfat"
 diff --git a/target/linux/octeon/base-files/lib/upgrade/platform.sh b/target/linux/octeon/base-files/lib/upgrade/platform.sh
-index b8a8567..da46e5a 100755
+index b8a8567..a0da3a8 100755
 --- a/target/linux/octeon/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/octeon/base-files/lib/upgrade/platform.sh
 @@ -5,6 +5,10 @@
@@ -55,7 +55,17 @@ index b8a8567..da46e5a 100755
  
  platform_get_rootfs() {
  	local rootfsdev
-@@ -62,6 +66,9 @@ platform_copy_config() {
+@@ -48,7 +52,8 @@ platform_copy_config_helper() {
+ platform_copy_config() {
+ 	case "$(board_name)" in
+ 	erlite|\
+-	ubnt,usg)
++	ubnt,usg|\
++	paloalto,pa-200)
+ 		platform_copy_config_helper /dev/sda1 vfat
+ 		;;
+ 	itus,shield-router)
+@@ -62,6 +67,9 @@ platform_copy_config() {
  	cisco,vedge1000)
  		platform_copy_config_helper "$(platform_get_n821_disk 1)" ext2
  		;;
@@ -65,7 +75,7 @@ index b8a8567..da46e5a 100755
  	esac
  }
  
-@@ -84,33 +91,55 @@ platform_do_flash() {
+@@ -84,33 +92,56 @@ platform_do_flash() {
  		echo "flashing Itus Kernel to /boot/$kernel (/dev/mmblk1p1)"
  		tar -Oxf $tar_file "$board_dir/kernel" > /boot/$kernel
  	else
@@ -140,17 +150,25 @@ index b8a8567..da46e5a 100755
  	sync
  	umount /boot
  }
-@@ -133,7 +162,8 @@ platform_do_upgrade() {
- 		kernel=/dev/mmcblk0p1
- 		;;
- 	erlite|\
--	ubnt,usg)
-+	ubnt,usg|\
-+	paloalto,pa-200)
- 		kernel=/dev/sda1
- 		;;
- 	itus,shield-router)
-@@ -155,6 +185,31 @@ platform_check_image() {
+@@ -151,10 +182,49 @@ platform_do_upgrade() {
+ 	return 0
+ }
+ 
++platform_pre_upgrade() {
++	local board=$(board_name)
++	if [ "$board" = "paloalto,pa-200" ]; then
++		echo "Preparing PA-200 storage for sysupgrade (deactivating swap and stopping LXC containers)..."
++		if command -v lxc-ls >/dev/null 2>&1; then
++			for _ct in $(lxc-ls --active 2>/dev/null || true); do
++				lxc-stop -n "$_ct" -k 2>/dev/null || true
++			done
++		fi
++		swapoff -a 2>/dev/null || true
++		sync
++	fi
++}
++
+ platform_check_image() {
  	local board=$(board_name)
  	local tar_file="$1"
  

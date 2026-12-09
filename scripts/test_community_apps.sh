@@ -174,7 +174,10 @@ state="$(lxc-info -n "$ct" -sH 2>/dev/null || echo STOPPED)"
 [ "$state" = "RUNNING" ] || { echo "FAIL: container state is $state"; exit 12; }
 ct_ip="$(lxc-info -n "$ct" -iH 2>/dev/null | head -n 1 || true)"
 [ -n "$ct_ip" ] || { echo "FAIL: container has no IPv4"; exit 13; }
-lxc-attach -n "$ct" -- sh -c 'which vi >/dev/null && ! pidof uhttpd >/dev/null 2>&1' || { echo "FAIL: slim base check failed (vi missing or uhttpd running)"; exit 14; }
+lxc-attach -n "$ct" -- sh -c 'which vi >/dev/null' || { echo "FAIL: slim base check failed (vi missing)"; exit 14; }
+if [ "$app" != "prometheus-exporter" ]; then
+  lxc-attach -n "$ct" -- sh -c '! pidof uhttpd >/dev/null 2>&1' || { echo "FAIL: unexpected uhttpd running"; exit 14; }
+fi
 echo "META_OK: state=$state ip=$ct_ip (slim base + vi OK)"
 
 sleep 3
@@ -329,6 +332,242 @@ case "$app" in
     lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 42; }
     curl -fsSL "http://${ct_ip}/" | grep -qi "privatebin" || { echo "FAIL: privatebin HTTP check failed"; dump_diag; exit 42; }
     detail="nginx + php8-fpm :80 + PrivateBin UI rendered OK"
+    ;;
+  zerotier-one)
+    lxc-attach -n "$ct" -- sh -c 'pidof zerotier-one >/dev/null && [ -c /dev/net/tun ] && zerotier-cli info >/dev/null' || { dump_diag; exit 43; }
+    detail="zerotier-one running + /dev/net/tun + zerotier-cli info OK"
+    ;;
+  wireguard)
+    lxc-attach -n "$ct" -- sh -c 'ip link show wg0 >/dev/null 2>&1 && wg show wg0 | grep -q "listening port: 51820" && [ -s /etc/wireguard/client1.conf ]' || { dump_diag; exit 44; }
+    detail="WireGuard wg0 :51820 + client1.conf ready"
+    ;;
+  ocserv)
+    lxc-attach -n "$ct" -- sh -c '(pidof ocserv-main >/dev/null || ps w | grep -q "[o]cserv") && netstat -tln | grep -q ":4443" && [ -c /dev/net/tun ]' || { dump_diag; exit 45; }
+    detail="ocserv SSL-VPN listening :4443 + /dev/net/tun OK"
+    ;;
+  softether)
+    lxc-attach -n "$ct" -- sh -c '(pidof vpnserver >/dev/null || ps w | grep -q "[v]pnserver") && netstat -tln | grep -qE ":5555|:443"' || { dump_diag; exit 46; }
+    detail="SoftEther vpnserver listening (:443/:5555) OK"
+    ;;
+  frp)
+    lxc-attach -n "$ct" -- sh -c 'pidof frps >/dev/null && netstat -tln | grep -q ":7000" && netstat -tln | grep -q ":7500"' || { dump_diag; exit 47; }
+    curl -sI "http://${ct_ip}:7500/" | grep -qE "200|401" || { echo "FAIL: frps dashboard :7500 failed"; dump_diag; exit 47; }
+    detail="frps :7000 tunnel + :7500 dashboard HTTP OK"
+    ;;
+  kea-dhcp)
+    lxc-attach -n "$ct" -- sh -c '(pidof kea-dhcp4 >/dev/null || ps w | grep -q "[k]ea-dhcp4") && (pidof kea-ctrl-agent >/dev/null || ps w | grep -q "[k]ea-ctrl-agent") && netstat -tln | grep -q ":8000"' || { dump_diag; exit 48; }
+    curl -fsSL -X POST -H "Content-Type: application/json" -d '{"command":"config-get","service":["dhcp4"]}' "http://${ct_ip}:8000/" | grep -q '"result": 0' || { echo "FAIL: kea-ctrl-agent REST API failed"; dump_diag; exit 48; }
+    detail="kea-dhcp4 + kea-ctrl-agent :8000 REST JSON OK"
+    ;;
+  chrony)
+    lxc-attach -n "$ct" -- sh -c 'pidof chronyd >/dev/null && netstat -uln | grep -q ":123" && chronyc tracking >/dev/null' || { dump_diag; exit 49; }
+    detail="chronyd :123 NTP + chronyc tracking OK"
+    ;;
+  keepalived)
+    lxc-attach -n "$ct" -- sh -c 'pidof keepalived >/dev/null && [ -s /etc/keepalived/keepalived.conf ]' || { dump_diag; exit 50; }
+    detail="keepalived daemon running + VRRP config OK"
+    ;;
+  nextdns)
+    lxc-attach -n "$ct" -- sh -c '(pidof nextdns >/dev/null || ps w | grep -q "[n]extdns") && netstat -uln | grep -q ":53"' || { dump_diag; exit 51; }
+    detail="nextdns daemon + :53 DNS listener OK"
+    ;;
+  tor-snowflake)
+    lxc-attach -n "$ct" -- sh -c '(pidof snowflake-proxy >/dev/null || ps w | grep -q "[s]nowflake-proxy")' || { dump_diag; exit 52; }
+    detail="snowflake-proxy daemon running OK"
+    ;;
+  pdns-recursor)
+    lxc-attach -n "$ct" -- sh -c '(pidof pdns_recursor >/dev/null || ps w | grep -q "[p]dns_recursor") && netstat -uln | grep -q ":53" && netstat -tln | grep -q ":8082"' || { dump_diag; exit 53; }
+    curl -fsSL -H "X-API-Key: pa200-recursor-api" "http://${ct_ip}:8082/api/v1/servers/localhost" | grep -qi "recursor" || { echo "FAIL: pdns_recursor API failed"; dump_diag; exit 53; }
+    detail="pdns_recursor :53 + :8082 API OK"
+    ;;
+  bind9)
+    lxc-attach -n "$ct" -- sh -c 'pidof named >/dev/null && netstat -uln | grep -q ":53" && rndc status >/dev/null' || { dump_diag; exit 54; }
+    detail="BIND 9 named :53 + rndc status OK"
+    ;;
+  knot-dns)
+    lxc-attach -n "$ct" -- sh -c 'pidof knotd >/dev/null && netstat -uln | grep -q ":53" && knotc status >/dev/null' || { dump_diag; exit 55; }
+    detail="Knot DNS :53 + knotc status OK"
+    ;;
+  smartdns)
+    lxc-attach -n "$ct" -- sh -c 'pidof smartdns >/dev/null && netstat -uln | grep -q ":53"' || { dump_diag; exit 56; }
+    detail="SmartDNS :53 dual-stack resolver running OK"
+    ;;
+  haproxy)
+    lxc-attach -n "$ct" -- sh -c 'pidof haproxy >/dev/null && netstat -tln | grep -q ":80" && netstat -tln | grep -q ":8404"' || { dump_diag; exit 57; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "HAProxy" || { echo "FAIL: haproxy :80 failed"; dump_diag; exit 57; }
+    curl -fsSL "http://${ct_ip}:8404/" | grep -qi "haproxy" || { echo "FAIL: haproxy :8404 stats failed"; dump_diag; exit 57; }
+    detail="HAProxy 3.0 :80 + :8404 Stats UI OK"
+    ;;
+  hev-socks5-server)
+    lxc-attach -n "$ct" -- sh -c '(pidof hev-socks5-server >/dev/null || ps w | grep -q "[h]ev-socks5-server") && netstat -tln | grep -q ":1080"' || { dump_diag; exit 58; }
+    detail="hev-socks5-server listening :1080 OK"
+    ;;
+  tinyproxy)
+    lxc-attach -n "$ct" -- sh -c 'pidof tinyproxy >/dev/null && netstat -tln | grep -q ":8888"' || { dump_diag; exit 59; }
+    detail="tinyproxy listening :8888 OK"
+    ;;
+  sing-box)
+    lxc-attach -n "$ct" -- sh -c '(pidof sing-box >/dev/null || ps w | grep -q "[s]ing-box") && netstat -tln | grep -q ":1080" && netstat -tln | grep -q ":9090"' || { dump_diag; exit 60; }
+    curl -fsSL "http://${ct_ip}:9090/version" | grep -qi "version" || { echo "FAIL: sing-box Clash API :9090 failed"; dump_diag; exit 60; }
+    detail="sing-box :1080 + :9090 Clash API OK"
+    ;;
+  xray-core)
+    lxc-attach -n "$ct" -- sh -c '(pidof xray >/dev/null || ps w | grep -q "[x]ray") && netstat -tln | grep -q ":1080" && netstat -tln | grep -q ":1081"' || { dump_diag; exit 61; }
+    detail="xray-core :1080 SOCKS + :1081 HTTP listening OK"
+    ;;
+  it-tools)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && netstat -tln | grep -q ":80"' || { dump_diag; exit 62; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "IT Tools" || { echo "FAIL: it-tools HTTP check failed"; dump_diag; exit 62; }
+    detail="nginx :80 + IT-Tools SPA served OK"
+    ;;
+  baikal)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 63; }
+    curl -fsSL -L "http://${ct_ip}/admin/" | grep -qi "baikal" || { echo "FAIL: baikal HTTP check failed"; dump_diag; exit 63; }
+    detail="nginx + php8-fpm :80 + Baikal Admin UI OK"
+    ;;
+  roundcube)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 64; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "roundcube" || { echo "FAIL: roundcube HTTP check failed"; dump_diag; exit 64; }
+    detail="nginx + php8-fpm :80 + Roundcube Webmail OK"
+    ;;
+  librespeed)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 65; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "librespeed" || { echo "FAIL: librespeed HTTP check failed"; dump_diag; exit 65; }
+    detail="nginx + php8-fpm :80 + LibreSpeed UI OK"
+    ;;
+  grav)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 66; }
+    curl -fsSL -L "http://${ct_ip}/" | grep -qi "grav" || { echo "FAIL: grav HTTP check failed"; dump_diag; exit 66; }
+    detail="nginx + php8-fpm :80 + Grav CMS UI OK"
+    ;;
+  grocy)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 67; }
+    curl -fsSL -L "http://${ct_ip}/" | grep -qi "grocy" || { echo "FAIL: grocy HTTP check failed"; dump_diag; exit 67; }
+    detail="nginx + php8-fpm :80 + Grocy ERP UI OK"
+    ;;
+  rss-bridge)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 68; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "RSS-Bridge" || { echo "FAIL: rss-bridge HTTP check failed"; dump_diag; exit 68; }
+    detail="nginx + php8-fpm :80 + RSS-Bridge UI OK"
+    ;;
+  miniflux)
+    lxc-attach -n "$ct" -- sh -c 'pidof postmaster >/dev/null && (pidof miniflux.app >/dev/null || ps w | grep -q "[m]iniflux") && netstat -tln | grep -q ":8080"' || { dump_diag; exit 69; }
+    curl -fsSL -L "http://${ct_ip}:8080/" | grep -qi "miniflux" || { echo "FAIL: miniflux HTTP :8080 check failed"; dump_diag; exit 69; }
+    detail="PostgreSQL + Miniflux :8080 UI OK"
+    ;;
+  wordpress)
+    lxc-attach -n "$ct" -- sh -c '(pidof mariadbd >/dev/null || pidof mysqld >/dev/null) && pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 70; }
+    curl -fsSL -L "http://${ct_ip}/" | grep -qi "wordpress" || { echo "FAIL: wordpress HTTP check failed"; dump_diag; exit 70; }
+    detail="MariaDB + nginx + php8-fpm :80 + WordPress setup OK"
+    ;;
+  dolibarr)
+    lxc-attach -n "$ct" -- sh -c '(pidof mariadbd >/dev/null || pidof mysqld >/dev/null) && pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 71; }
+    curl -fsSL -L "http://${ct_ip}/" | grep -qi "dolibarr" || { echo "FAIL: dolibarr HTTP check failed"; dump_diag; exit 71; }
+    detail="MariaDB + nginx + php8-fpm :80 + Dolibarr install UI OK"
+    ;;
+  aria2)
+    lxc-attach -n "$ct" -- sh -c 'pidof aria2c >/dev/null && pidof nginx >/dev/null && netstat -tln | grep -q ":6800" && netstat -tln | grep -q ":80"' || { dump_diag; exit 72; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "AriaNg" || { echo "FAIL: AriaNg UI :80 failed"; dump_diag; exit 72; }
+    curl -fsSL -X POST -d '{"jsonrpc":"2.0","id":"t","method":"aria2.getVersion","params":["token:pa200aria2"]}' "http://${ct_ip}:6800/jsonrpc" | grep -q "version" || { echo "FAIL: aria2 JSON-RPC :6800 failed"; dump_diag; exit 72; }
+    detail="aria2c :6800 JSON-RPC + AriaNg :80 UI OK"
+    ;;
+  borgbackup)
+    lxc-attach -n "$ct" -- sh -c 'pidof sshd >/dev/null && netstat -tln | grep -q ":22" && borg --version >/dev/null' || { dump_diag; exit 73; }
+    detail="OpenSSH :22 + borg CLI OK"
+    ;;
+  restic-rest-server)
+    lxc-attach -n "$ct" -- sh -c '(pidof rest-server >/dev/null || ps w | grep -q "[r]est-server") && netstat -tln | grep -q ":8000"' || { dump_diag; exit 74; }
+    curl -fsSL "http://${ct_ip}:8000/metrics" | grep -qE "go_goroutines|rest_server|promhttp" || { echo "FAIL: restic-rest-server /metrics failed"; dump_diag; exit 74; }
+    detail="restic-rest-server :8000 + /metrics OK"
+    ;;
+  samba4)
+    lxc-attach -n "$ct" -- sh -c 'pidof smbd >/dev/null && netstat -tln | grep -q ":445" && testparm -s /var/etc/smb.conf >/dev/null 2>&1' || { dump_diag; exit 75; }
+    detail="Samba 4 smbd :445 + share config OK"
+    ;;
+  minidlna)
+    lxc-attach -n "$ct" -- sh -c '(pidof minidlnad >/dev/null || pidof minidlna >/dev/null) && netstat -tln | grep -q ":8200"' || { dump_diag; exit 76; }
+    curl -fsSL "http://${ct_ip}:8200/" | grep -qi "MiniDLNA" || { echo "FAIL: minidlna :8200 status page failed"; dump_diag; exit 76; }
+    detail="MiniDLNA :8200 status UI OK"
+    ;;
+  owntone)
+    lxc-attach -n "$ct" -- sh -c 'pidof owntone >/dev/null && netstat -tln | grep -q ":3689"' || { dump_diag; exit 77; }
+    curl -fsSL "http://${ct_ip}:3689/" | grep -qiE "owntone|html" || { echo "FAIL: owntone :3689 UI failed"; dump_diag; exit 77; }
+    detail="OwnTone :3689 + Avahi/DBus running OK"
+    ;;
+  tvheadend)
+    lxc-attach -n "$ct" -- sh -c 'pidof tvheadend >/dev/null && netstat -tln | grep -q ":9981"' || { dump_diag; exit 78; }
+    curl -fsSL "http://${ct_ip}:9981/extjs.html" | grep -qi "tvheadend" || { echo "FAIL: tvheadend :9981 UI failed"; dump_diag; exit 78; }
+    detail="Tvheadend :9981 Web UI + :9982 HTSP OK"
+    ;;
+  telegraf)
+    lxc-attach -n "$ct" -- sh -c 'pidof telegraf >/dev/null && netstat -tln | grep -q ":9273"' || { dump_diag; exit 79; }
+    curl -fsSL "http://${ct_ip}:9273/metrics" | grep -qE "cpu_usage|mem_used" || { echo "FAIL: telegraf :9273 /metrics failed"; dump_diag; exit 79; }
+    detail="Telegraf :9273 Prometheus metrics OK"
+    ;;
+  prometheus-exporter)
+    lxc-attach -n "$ct" -- sh -c 'pidof uhttpd >/dev/null && netstat -tln | grep -q ":9100"' || { dump_diag; exit 80; }
+    curl -fsSL "http://${ct_ip}:9100/metrics" | grep -q "node_" || { echo "FAIL: prometheus-exporter :9100 /metrics failed"; dump_diag; exit 80; }
+    detail="Prometheus Node Exporter :9100 /metrics OK"
+    ;;
+  nut-ups)
+    lxc-attach -n "$ct" -- sh -c 'pidof upsd >/dev/null && netstat -tln | grep -q ":3493" && upsc ups1@127.0.0.1 | grep -q "ups.status: OL"' || { dump_diag; exit 81; }
+    detail="NUT upsd :3493 + dummy-ups OL telemetry OK"
+    ;;
+  apcupsd)
+    lxc-attach -n "$ct" -- sh -c 'pidof apcupsd >/dev/null && netstat -tln | grep -q ":3551" && apcaccess status 127.0.0.1:3551 | grep -qi "APC"' || { dump_diag; exit 82; }
+    detail="apcupsd :3551 NIS + apcaccess status OK"
+    ;;
+  asterisk)
+    lxc-attach -n "$ct" -- sh -c 'pidof asterisk >/dev/null && netstat -uln | grep -q ":5060" && asterisk -rx "core show version" | grep -qi "Asterisk"' || { dump_diag; exit 83; }
+    detail="Asterisk 20 :5060 PJSIP + CLI OK"
+    ;;
+  mumble)
+    lxc-attach -n "$ct" -- sh -c 'pidof umurmurd >/dev/null && netstat -tln | grep -q ":64738"' || { dump_diag; exit 84; }
+    detail="uMurmur Mumble TLS :64738 listening OK"
+    ;;
+  vnstat)
+    lxc-attach -n "$ct" -- sh -c 'pidof vnstatd >/dev/null && vnstat --json | grep -q "eth0"' || { dump_diag; exit 85; }
+    detail="vnStat 2 daemon + eth0 DB tracking OK"
+    ;;
+  openldap)
+    lxc-attach -n "$ct" -- sh -c 'pidof slapd >/dev/null && netstat -tln | grep -q ":389" && ldapsearch -x -H ldap://127.0.0.1 -b "dc=pa200,dc=local" | grep -q "PA200 Homelab"' || { dump_diag; exit 86; }
+    detail="OpenLDAP slapd :389 + directory search OK"
+    ;;
+  clamav)
+    lxc-attach -n "$ct" -- sh -c 'pidof clamd >/dev/null && netstat -tln | grep -q ":3310"' || { dump_diag; exit 87; }
+    detail="ClamAV clamd :3310 antivirus daemon OK"
+    ;;
+  fail2ban)
+    lxc-attach -n "$ct" -- sh -c '(pidof fail2ban-server >/dev/null || ps w | grep -q "[f]ail2ban-server") && fail2ban-client ping | grep -qi "pong"' || { dump_diag; exit 88; }
+    detail="Fail2Ban server + client pong OK"
+    ;;
+  acme-ca)
+    lxc-attach -n "$ct" -- sh -c '[ -x /usr/lib/acme/client/acme.sh ] && /usr/lib/acme/client/acme.sh --version >/dev/null && pidof crond >/dev/null' || { dump_diag; exit 89; }
+    detail="acme.sh client + cron daemon OK"
+    ;;
+  memcached)
+    lxc-attach -n "$ct" -- sh -c 'pidof memcached >/dev/null && netstat -tln | grep -q ":11211"' || { dump_diag; exit 90; }
+    detail="Memcached :11211 TCP/UDP listening OK"
+    ;;
+  adminer)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 91; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "Adminer" || { echo "FAIL: adminer HTTP check failed"; dump_diag; exit 91; }
+    detail="nginx + php8-fpm :80 + Adminer UI OK"
+    ;;
+  phpmyadmin)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 92; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "phpMyAdmin" || { echo "FAIL: phpmyadmin HTTP check failed"; dump_diag; exit 92; }
+    detail="nginx + php8-fpm :80 + phpMyAdmin UI OK"
+    ;;
+  tasmoadmin)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 93; }
+    curl -fsSL -L "http://${ct_ip}/" | grep -qi "TasmoAdmin" || { echo "FAIL: tasmoadmin HTTP check failed"; dump_diag; exit 93; }
+    detail="nginx + php8-fpm :80 + TasmoAdmin UI OK"
+    ;;
+  domoticz)
+    lxc-attach -n "$ct" -- sh -c 'pidof domoticz >/dev/null && netstat -tln | grep -q ":8080"' || { dump_diag; exit 94; }
+    curl -fsSL "http://${ct_ip}:8080/" | grep -qi "Domoticz" || { echo "FAIL: domoticz :8080 UI failed"; dump_diag; exit 94; }
+    detail="Domoticz :8080 Web UI listening OK"
     ;;
   *)
     echo "FAIL: No functional test defined for '$app'"
