@@ -1,0 +1,33 @@
+#!/bin/sh
+# PA-200 Auto-Prefetch: when WAN/internet comes up, silently prepare OpenWrt Lite
+# rootfs cache (~2.2 MB) and sync the latest octeon-openwrt-scripts catalog.json.
+
+[ "$ACTION" = "ifup" ] || exit 0
+[ "$INTERFACE" != "loopback" ] || exit 0
+
+CACHE_TAR="/srv/lxc/.cache/openwrt-24.10.8-mips64-slim-rootfs.tar.gz"
+SYNC_CAT="/srv/lxc/.pa200-scripts/catalog.json"
+LOCK="/tmp/pa200-rootfs-prefetch.lock"
+
+# Nothing to do if both cache and synced catalog already exist
+[ -f "$CACHE_TAR" ] && [ -f "$SYNC_CAT" ] && exit 0
+
+# Avoid overlapping background runs
+if [ -f "$LOCK" ]; then
+	OLD_PID="$(cat "$LOCK" 2>/dev/null || true)"
+	[ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null && exit 0
+fi
+
+(
+	sleep 8
+	# Verify internet reachability before attempting downloads
+	curl -fsSI --connect-timeout 8 --max-time 12 "https://raw.githubusercontent.com/ph7ti/octeon-openwrt-scripts/main/catalog.json" >/dev/null 2>&1 || exit 0
+
+	if [ ! -f "$SYNC_CAT" ] && [ -x /usr/sbin/pa200-app-deploy ]; then
+		/usr/sbin/pa200-app-deploy sync >/tmp/pa200-rootfs-prefetch.log 2>&1 || true
+	fi
+
+	if [ ! -f "$CACHE_TAR" ] && [ -x /usr/sbin/pa200-lxc-provision ]; then
+		/usr/sbin/pa200-lxc-provision --prefetch-openwrt >>/tmp/pa200-rootfs-prefetch.log 2>&1 || true
+	fi
+) >/dev/null 2>&1 &

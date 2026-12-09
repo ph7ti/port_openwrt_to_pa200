@@ -1685,12 +1685,21 @@ const methods = {
 			const prov_active = (prov_pid != null && access(`/proc/${prov_pid}`) ? true : false);
 			const prov_state = read_str('/tmp/pa200-lxc-provision.state') ?? 'idle';
 
+			const rootfs_cached = access('/srv/lxc/.cache/openwrt-24.10.8-mips64-slim-rootfs.tar.gz') ? true : false;
+			const pf_pid = read_int('/tmp/pa200-rootfs-prefetch.lock');
+			const rootfs_prefetching = (pf_pid != null && access(`/proc/${pf_pid}`) ? true : false);
+			const route_txt = readfile('/proc/net/route') ?? '';
+			const online = (index(route_txt, '\t00000000\t') >= 0);
+
 			return {
 				source,
 				synced_at,
-				catalog_version: cat.catalog_version ?? '5.1.1',
+				catalog_version: cat.catalog_version ?? '3.0.0',
 				updated_at: cat.updated_at ?? '',
-				repo: cat.repo ?? 'ph7ti/port_openwrt_to_pa200',
+				repo: cat.repository ?? 'https://github.com/ph7ti/octeon-openwrt-scripts',
+				online,
+				rootfs_cached,
+				rootfs_prefetching,
 				apps: cat.apps ?? [],
 				bridges,
 				storage_avail_mb,
@@ -1766,6 +1775,85 @@ const methods = {
 			run_cmd(`( ${cmd} ) > /tmp/pa200-lxc-provision.log 2>&1 &`);
 
 			return { ok: true, name, app_id };
+		}
+	},
+
+	getOtaStatus: {
+		call: function() {
+			const cur_ver = trim(read_str('/etc/pa200_version') ?? '5.2.0') || '5.2.0';
+			let st = { ok: false, update_available: false };
+			if (access('/tmp/pa200-ota-status.json')) {
+				try { st = json(readfile('/tmp/pa200-ota-status.json') ?? '{}') ?? st; } catch (e) {}
+			}
+			const lock_pid = read_int('/tmp/pa200-ota.lock');
+			const active = (lock_pid != null && access(`/proc/${lock_pid}`) ? true : false);
+			const upg_state = read_str('/tmp/pa200-ota.state') ?? 'idle';
+			const upg_log = readfile('/tmp/pa200-ota.log') ?? '';
+
+			const vfs = statvfs('/tmp') ?? {};
+			const free_tmp_mb = int(((vfs.bavail ?? 0) * (vfs.bsize ?? 4096)) / (1024 * 1024));
+
+			const enabled = int(trim(run_cmd('uci -q get pa200_ota.main.enabled 2>/dev/null') || '1'));
+			const auto_apply = int(trim(run_cmd('uci -q get pa200_ota.main.auto_apply 2>/dev/null') || '0'));
+			const keep_config = int(trim(run_cmd('uci -q get pa200_ota.main.keep_config 2>/dev/null') || '1'));
+			const check_hour = int(trim(run_cmd('uci -q get pa200_ota.main.check_hour 2>/dev/null') || '4'));
+
+			st.current_version = cur_ver;
+			st.free_tmp_mb = free_tmp_mb;
+			st.config = { enabled, auto_apply, keep_config, check_hour };
+			st.upgrade = { active, state: upg_state, log: substr(upg_log, -16384) };
+			return st;
+		}
+	},
+
+	checkOtaUpdate: {
+		call: function() {
+			if (!access('/usr/sbin/pa200-ota', 'x'))
+				return { ok: false, error: 'pa200-ota not installed' };
+			const out = trim(run_cmd('/usr/sbin/pa200-ota check 2>&1'));
+			let st = {};
+			if (access('/tmp/pa200-ota-status.json')) {
+				try { st = json(readfile('/tmp/pa200-ota-status.json') ?? '{}') ?? {}; } catch (e) {}
+			}
+			if (index(out, 'OTA_CHECK_OK:') >= 0) {
+				st.ok = true;
+				return st;
+			}
+			return { ok: false, error: st.error || out || 'Online update check failed' };
+		}
+	},
+
+	runOtaUpgrade: {
+		args: { keep_config: 1 },
+		call: function(req) {
+			if (!access('/usr/sbin/pa200-ota', 'x'))
+				return { ok: false, error: 'pa200-ota not installed' };
+			const lock_pid = read_int('/tmp/pa200-ota.lock');
+			if (lock_pid != null && access(`/proc/${lock_pid}`))
+				return { ok: false, error: 'An online firmware update is already running' };
+			const keep = int(req.args?.keep_config ?? 1) ? '1' : '0';
+			writefile('/tmp/pa200-ota.log', 'Starting PA-200 online firmware update...\n');
+			writefile('/tmp/pa200-ota.state', 'running:starting\n');
+			run_cmd(`( /usr/sbin/pa200-ota upgrade --keep-config ${keep} ) > /tmp/pa200-ota.log 2>&1 &`);
+			return { ok: true };
+		}
+	},
+
+	saveOtaConfig: {
+		args: { enabled: 1, auto_apply: 0, keep_config: 1, check_hour: 4 },
+		call: function(req) {
+			const a = req.args ?? {};
+			const enabled = int(a.enabled ?? 1) ? '1' : '0';
+			const auto_apply = int(a.auto_apply ?? 0) ? '1' : '0';
+			const keep_config = int(a.keep_config ?? 1) ? '1' : '0';
+			let hour = int(a.check_hour ?? 4);
+			if (hour < 0 || hour > 23) hour = 4;
+
+			run_cmd(`uci -q set pa200_ota.main=ota; uci -q set pa200_ota.main.enabled='${enabled}'; uci -q set pa200_ota.main.auto_apply='${auto_apply}'; uci -q set pa200_ota.main.keep_config='${keep_config}'; uci -q set pa200_ota.main.check_hour='${hour}'; uci -q commit pa200_ota`);
+			const out = trim(run_cmd('/usr/sbin/pa200-ota configure 2>&1'));
+			if (index(out, 'OTA_CONFIG_OK:') >= 0)
+				return { ok: true, message: out };
+			return { ok: false, error: out || 'Failed to configure OTA schedule' };
 		}
 	}
 };

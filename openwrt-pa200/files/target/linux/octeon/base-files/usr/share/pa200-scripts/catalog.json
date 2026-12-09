@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "catalog_version": "5.1.1",
+  "catalog_version": "3.0.0",
   "repo": "ph7ti/port_openwrt_to_pa200",
   "updated_at": "2026-12-09",
   "apps": [
@@ -1419,5 +1419,8 @@
       "description": "Lightweight C++ smart-home automation hub with MQTT, Lua/dzVents/Python rules, and full Web UI on port 8080."
     }
   ],
-  "version": "3.0"
+  "version": "3.0",
+  "repository": "https://github.com/ph7ti/octeon-openwrt-scripts",
+  "arch": "mips64_octeonplus",
+  "base_os": "OpenWrt 24.10 Lite (Slim Server)"
 }

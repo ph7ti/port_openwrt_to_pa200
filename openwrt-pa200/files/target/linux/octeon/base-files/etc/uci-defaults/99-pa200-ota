@@ -1,0 +1,4 @@
+#!/bin/sh
+# Configure 24-hour PA-200 OTA firmware update check cron job on first boot
+[ -x /usr/sbin/pa200-ota ] && /usr/sbin/pa200-ota configure >/dev/null 2>&1 || true
+exit 0

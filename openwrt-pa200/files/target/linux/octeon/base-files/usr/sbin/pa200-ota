@@ -1,0 +1,302 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 Online Firmware Updater (OTA) Engine (v5.2.0)
+# Usage:
+#   pa200-ota check [--auto]
+#   pa200-ota status
+#   pa200-ota upgrade [--keep-config 1|0]
+#   pa200-ota configure
+
+set -eu
+
+VERSION_FILE="/etc/pa200_version"
+STATUS_FILE="/tmp/pa200-ota-status.json"
+LOG_FILE="/tmp/pa200-ota.log"
+STATE_FILE="/tmp/pa200-ota.state"
+LOCK_FILE="/tmp/pa200-ota.lock"
+CRON_FILE="/etc/crontabs/root"
+
+REPO="$(uci -q get pa200_ota.main.repo 2>/dev/null || echo 'ph7ti/port_openwrt_to_pa200')"
+REPO="${REPO:-ph7ti/port_openwrt_to_pa200}"
+ENABLED="$(uci -q get pa200_ota.main.enabled 2>/dev/null || echo '1')"
+AUTO_APPLY="$(uci -q get pa200_ota.main.auto_apply 2>/dev/null || echo '0')"
+KEEP_CFG_DEF="$(uci -q get pa200_ota.main.keep_config 2>/dev/null || echo '1')"
+CHECK_HOUR="$(uci -q get pa200_ota.main.check_hour 2>/dev/null || echo '4')"
+
+CURRENT_VER="$(cat "$VERSION_FILE" 2>/dev/null | tr -d ' \r\n' || echo '5.2.0')"
+[ -n "$CURRENT_VER" ] || CURRENT_VER="5.2.0"
+
+log() {
+	echo "[$(date +%H:%M:%S)] $*"
+}
+
+CMD="${1:-}"
+[ -n "$CMD" ] || { echo "Usage: pa200-ota <check|status|upgrade|configure>"; exit 1; }
+shift
+
+case "$CMD" in
+	configure)
+		mkdir -p /etc/crontabs
+		touch "$CRON_FILE"
+		grep -v 'pa200-ota check' "$CRON_FILE" > "${CRON_FILE}.tmp" 2>/dev/null || true
+		if [ "$ENABLED" = "1" ]; then
+			case "$CHECK_HOUR" in
+				''|*[!0-9]*) CHECK_HOUR="4" ;;
+			esac
+			[ "$CHECK_HOUR" -ge 0 ] && [ "$CHECK_HOUR" -le 23 ] || CHECK_HOUR="4"
+			echo "0 ${CHECK_HOUR} * * * /usr/sbin/pa200-ota check --auto >/dev/null 2>&1" >> "${CRON_FILE}.tmp"
+		fi
+		mv -f "${CRON_FILE}.tmp" "$CRON_FILE"
+		/etc/init.d/cron enable >/dev/null 2>&1 || true
+		/etc/init.d/cron restart >/dev/null 2>&1 || true
+		echo "OTA_CONFIG_OK: enabled=${ENABLED} auto_apply=${AUTO_APPLY} hour=${CHECK_HOUR}"
+		exit 0
+		;;
+
+	check)
+		AUTO_MODE="0"
+		[ "${1:-}" = "--auto" ] && AUTO_MODE="1"
+
+		TMP_REL="/tmp/pa200_ota_rel_$$.json"
+		trap 'rm -f "$TMP_REL"' EXIT
+
+		API_URL="https://api.github.com/repos/${REPO}/releases/latest"
+		if ! curl -fsSL --connect-timeout 15 --max-time 25 \
+			-H "Accept: application/vnd.github+json" \
+			-H "User-Agent: PA200-OpenWrt-OTA/${CURRENT_VER}" \
+			"$API_URL" -o "$TMP_REL" 2>/dev/null; then
+			ucode -e '
+				import { writefile } from "fs";
+				writefile(ARGV[0], sprintf("%J\n", {
+					ok: false,
+					checked_at: ARGV[1],
+					current_version: ARGV[2],
+					repo: ARGV[3],
+					update_available: false,
+					error: "Failed to contact GitHub Releases API (check internet connectivity)."
+				}));
+			' "$STATUS_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CURRENT_VER" "$REPO"
+			echo "ERROR: Failed to contact GitHub Releases API ($API_URL)."
+			exit 1
+		fi
+
+		UPDATE_AVAIL="$(ucode -e '
+			import { readfile, writefile } from "fs";
+			const rel = json(readfile(ARGV[0]) ?? "{}");
+			const out_file = ARGV[1];
+			const checked_at = ARGV[2];
+			const cur_ver = ARGV[3];
+			const repo = ARGV[4];
+
+			if (!rel || !rel.tag_name) {
+				writefile(out_file, sprintf("%J\n", {
+					ok: false, checked_at, current_version: cur_ver, repo,
+					update_available: false, error: "Invalid GitHub release payload."
+				}));
+				print("0\n");
+				exit(1);
+			}
+
+			const norm = (v) => {
+				let s = replace(sprintf("%s", v ?? ""), /^v/i, "");
+				let parts = split(s, ".");
+				return [int(parts[0] ?? 0), int(parts[1] ?? 0), int(parts[2] ?? 0)];
+			};
+			const cmp = (a, b) => {
+				for (let i = 0; i < 3; i++) {
+					if (a[i] > b[i]) return 1;
+					if (a[i] < b[i]) return -1;
+				}
+				return 0;
+			};
+
+			const latest_ver = replace(rel.tag_name, /^v/i, "");
+			const is_newer = cmp(norm(latest_ver), norm(cur_ver)) > 0;
+
+			let fw_url = "", fw_name = "", fw_size = 0, sha_url = "";
+			for (let a in (rel.assets ?? [])) {
+				const n = a.name ?? "";
+				if (match(n, /paloalto_pa-?200.*sysupgrade\.tar\.gz$/) || match(n, /sysupgrade\.tar\.gz$/)) {
+					if (!fw_url || match(n, /paloalto_pa-?200/)) {
+						fw_url = a.browser_download_url ?? "";
+						fw_name = n;
+						fw_size = int(a.size ?? 0);
+					}
+				}
+				if (n == "SHA256SUMS" || n == "sha256sums.txt") {
+					sha_url = a.browser_download_url ?? "";
+				}
+			}
+
+			const notes = substr(sprintf("%s", rel.body ?? ""), 0, 4000);
+			const status = {
+				ok: true,
+				checked_at,
+				current_version: cur_ver,
+				latest_version: latest_ver,
+				latest_tag: rel.tag_name,
+				release_name: rel.name ?? rel.tag_name,
+				published_at: rel.published_at ?? "",
+				html_url: rel.html_url ?? "",
+				notes,
+				repo,
+				update_available: is_newer,
+				firmware_url: fw_url,
+				firmware_name: fw_name,
+				firmware_size: fw_size,
+				sha256_url: sha_url,
+				error: ""
+			};
+			writefile(out_file, sprintf("%J\n", status));
+			print(is_newer ? "1\n" : "0\n");
+		' "$TMP_REL" "$STATUS_FILE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CURRENT_VER" "$REPO")"
+
+		echo "OTA_CHECK_OK: current=${CURRENT_VER} update_available=${UPDATE_AVAIL}"
+		if [ "$AUTO_MODE" = "1" ] && [ "$AUTO_APPLY" = "1" ] && [ "$UPDATE_AVAIL" = "1" ]; then
+			/usr/sbin/pa200-ota upgrade --keep-config "$KEEP_CFG_DEF" >"$LOG_FILE" 2>&1 &
+		fi
+		exit 0
+		;;
+
+	upgrade)
+		KEEP_CFG="$KEEP_CFG_DEF"
+		while [ $# -gt 0 ]; do
+			case "$1" in
+				--keep-config) shift; KEEP_CFG="${1:-1}" ;;
+				*) shift ;;
+			esac
+			shift || true
+		done
+
+		if [ -f "$LOCK_FILE" ]; then
+			OLD_PID="$(cat "$LOCK_FILE" 2>/dev/null || true)"
+			if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+				echo "ERROR: An OTA firmware upgrade is already running (PID $OLD_PID)."
+				exit 1
+			fi
+		fi
+
+		echo "$$" > "$LOCK_FILE"
+		echo "running:checking" > "$STATE_FILE"
+
+		cleanup_ota() {
+			rm -f "$LOCK_FILE"
+		}
+		trap 'cleanup_ota' EXIT INT TERM
+
+		log "=== PA-200 Online Firmware Update (Current: v${CURRENT_VER}) ==="
+		if [ ! -f "$STATUS_FILE" ]; then
+			log "Refreshing latest release metadata from GitHub..."
+			/usr/sbin/pa200-ota check >/dev/null || {
+				echo "error:check_failed" > "$STATE_FILE"
+				log "ERROR: Failed to fetch release metadata."
+				exit 1
+			}
+		fi
+
+		META="$(ucode -e '
+			import { readfile } from "fs";
+			const s = json(readfile(ARGV[0]) ?? "{}");
+			if (!s || !s.ok || !s.firmware_url) exit(1);
+			const q = (v) => "'"'"'" + replace(sprintf("%s", v ?? ""), /'"'"'/g, "'"'"'\\'"'"''"'"'") + "'"'"'";
+			printf("FW_URL=%s\nFW_NAME=%s\nSHA_URL=%s\nLATEST_VER=%s\n", q(s.firmware_url), q(s.firmware_name), q(s.sha256_url), q(s.latest_version));
+		' "$STATUS_FILE")" || {
+			echo "error:no_firmware_asset" > "$STATE_FILE"
+			log "ERROR: No PA-200 sysupgrade firmware asset found in latest GitHub release."
+			exit 1
+		}
+		eval "$META"
+
+		case "$FW_URL" in
+			https://github.com/*|https://objects.githubusercontent.com/*) ;;
+			*)
+				echo "error:invalid_url" > "$STATE_FILE"
+				log "ERROR: Refusing untrusted firmware URL: $FW_URL"
+				exit 1
+				;;
+		esac
+
+		# Pick download staging directory with >= 260 MB free
+		TMP_AVAIL_MB="$(df -m /tmp | awk 'NR==2{print $4}')"
+		DL_DIR="/tmp/pa200-ota-dl"
+		if [ "${TMP_AVAIL_MB:-0}" -lt 260 ] && [ -d /srv/lxc ]; then
+			SRV_AVAIL_MB="$(df -m /srv/lxc | awk 'NR==2{print $4}')"
+			if [ "${SRV_AVAIL_MB:-0}" -ge 260 ]; then
+				DL_DIR="/srv/lxc/.ota-dl"
+			fi
+		fi
+		AVAIL_MB="$(df -m "$(dirname "$DL_DIR")" | awk 'NR==2{print $4}')"
+		if [ "${AVAIL_MB:-0}" -lt 260 ]; then
+			echo "error:low_space" > "$STATE_FILE"
+			log "ERROR: Insufficient free space (${AVAIL_MB} MB < 260 MB). Stop heavy containers or free storage."
+			exit 1
+		fi
+
+		rm -rf "$DL_DIR"
+		mkdir -p "$DL_DIR"
+		FW_FILE="$DL_DIR/$FW_NAME"
+
+		echo "running:downloading" > "$STATE_FILE"
+		log "Downloading v${LATEST_VER} (${FW_NAME}) -> ${FW_FILE}..."
+		if ! curl -fSL --connect-timeout 20 --retry 2 "$FW_URL" -o "$FW_FILE"; then
+			echo "error:download_failed" > "$STATE_FILE"
+			log "ERROR: Firmware download failed."
+			rm -rf "$DL_DIR"
+			exit 1
+		fi
+		log "Download complete ($(du -h "$FW_FILE" | awk '{print $1}'))."
+
+		if [ -n "$SHA_URL" ]; then
+			echo "running:verifying_sha256" > "$STATE_FILE"
+			log "Downloading SHA256SUMS for cryptographic verification..."
+			if curl -fsSL --connect-timeout 15 --retry 2 "$SHA_URL" -o "$DL_DIR/SHA256SUMS"; then
+				EXPECTED="$(grep -F "$FW_NAME" "$DL_DIR/SHA256SUMS" | awk '{print $1}' | head -n 1 || true)"
+				if [ -n "$EXPECTED" ]; then
+					ACTUAL="$(sha256sum "$FW_FILE" | awk '{print $1}')"
+					if [ "$ACTUAL" != "$EXPECTED" ]; then
+						echo "error:sha256_mismatch" > "$STATE_FILE"
+						log "ERROR: SHA-256 mismatch! Expected=$EXPECTED Actual=$ACTUAL — aborting flash!"
+						rm -rf "$DL_DIR"
+						exit 1
+					fi
+					log "SHA-256 verified OK: ${ACTUAL}"
+				else
+					log "WARN: ${FW_NAME} not listed in SHA256SUMS; proceeding to sysupgrade -T validation."
+				fi
+			else
+				log "WARN: Could not download SHA256SUMS; proceeding to sysupgrade -T validation."
+			fi
+		fi
+
+		echo "running:validating" > "$STATE_FILE"
+		log "Validating image with sysupgrade -T..."
+		if ! sysupgrade -T "$FW_FILE"; then
+			echo "error:invalid_image" > "$STATE_FILE"
+			log "ERROR: sysupgrade -T rejected firmware image."
+			rm -rf "$DL_DIR"
+			exit 1
+		fi
+
+		echo "running:flashing" > "$STATE_FILE"
+		SYSUP_ARGS=""
+		[ "$KEEP_CFG" = "0" ] && SYSUP_ARGS="-n"
+		log "Validation passed! Launching sysupgrade ${SYSUP_ARGS} ${FW_FILE} (device will reboot automatically)..."
+		sync
+		rm -f "$LOCK_FILE"
+		trap - EXIT INT TERM
+
+		# Detached trigger so LuCI receives final status before services terminate
+		( sleep 2; exec sysupgrade $SYSUP_ARGS "$FW_FILE" ) >/dev/null 2>&1 &
+		exit 0
+		;;
+
+	status)
+		cat "$STATUS_FILE" 2>/dev/null || echo '{"ok":false,"update_available":false}'
+		exit 0
+		;;
+
+	*)
+		echo "ERROR: Unknown command '$CMD'"
+		exit 1
+		;;
+esac

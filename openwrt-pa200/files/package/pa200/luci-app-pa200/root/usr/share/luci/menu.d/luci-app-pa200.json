@@ -64,6 +64,15 @@
 		}
 	},
 
+	"admin/pa200/ota": {
+		"title": "Online Update",
+		"order": 7,
+		"action": {
+			"type": "view",
+			"path": "pa200/ota"
+		}
+	},
+
 	"admin/containers": {
 		"title": "Containers (LXC)",
 		"order": 26,

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# PA-200 Community Scripts / LXC App Store Deploy Engine (v5.1.1)
+# PA-200 Community Scripts / LXC App Store Deploy Engine (v5.2.0)
 # Usage:
 #   pa200-app-deploy list
 #   pa200-app-deploy sync
@@ -11,7 +11,10 @@ set -eu
 LXC_PATH="/srv/lxc"
 BUILTIN_DIR="/usr/share/pa200-scripts"
 SYNC_DIR="/srv/lxc/.pa200-scripts"
-RAW_BASE="https://raw.githubusercontent.com/ph7ti/port_openwrt_to_pa200/main/community-scripts"
+DEFAULT_RAW_BASE="https://raw.githubusercontent.com/ph7ti/octeon-openwrt-scripts/main"
+RAW_BASE="$(uci -q get pa200_lxc.scripts.repo_url 2>/dev/null || true)"
+RAW_BASE="${RAW_BASE:-$DEFAULT_RAW_BASE}"
+RAW_BASE="${RAW_BASE%/}"
 LOCK_FILE="/tmp/pa200-lxc-provision.lock"
 STATE_FILE="/tmp/pa200-lxc-provision.state"
 
@@ -73,46 +76,36 @@ case "$CMD" in
 		;;
 
 	sync)
-		log "Syncing PA-200 Community Scripts catalog from GitHub..."
+		log "Syncing catalog metadata from ${RAW_BASE}/catalog.json (on-demand script mode)..."
 		TMP_DIR="/tmp/pa200_scripts_sync_$$"
-		mkdir -p "$TMP_DIR/apps"
+		mkdir -p "$TMP_DIR"
 		trap 'rm -rf "$TMP_DIR"' EXIT
 
 		if ! curl -fsSL --connect-timeout 15 --retry 2 "$RAW_BASE/catalog.json" -o "$TMP_DIR/catalog.json"; then
-			echo "ERROR: Failed to download catalog.json from GitHub ($RAW_BASE/catalog.json)."
+			echo "ERROR: Failed to download catalog.json from $RAW_BASE/catalog.json (internet connection required)."
 			exit 1
 		fi
 
-		IDS="$(ucode -e '
+		COUNT="$(ucode -e '
 			import { readfile } from "fs";
 			const raw = readfile(ARGV[0]);
 			let c;
 			try { c = json(raw); } catch (e) { exit(1); }
 			if (!c || type(c.apps) != "array" || !length(c.apps)) exit(1);
+			let n = 0;
 			for (let a in c.apps) {
-				if (match(a.id ?? "", /^[a-z0-9][a-z0-9_-]{0,31}$/))
-					print(a.id + "\n");
+				if (match(a.id ?? "", /^[a-z0-9][a-z0-9_-]{0,31}$/)) n++;
 			}
+			printf("%d\n", n);
 		' "$TMP_DIR/catalog.json")" || {
 			echo "ERROR: Downloaded catalog.json is invalid JSON."
 			exit 1
 		}
 
-		COUNT=0
-		for id in $IDS; do
-			if curl -fsSL --connect-timeout 15 --retry 2 "$RAW_BASE/apps/${id}.sh" -o "$TMP_DIR/apps/${id}.sh"; then
-				chmod 755 "$TMP_DIR/apps/${id}.sh"
-				COUNT=$((COUNT + 1))
-			else
-				log "WARN: Failed to download recipe apps/${id}.sh"
-			fi
-		done
-
 		mkdir -p "$SYNC_DIR/apps"
-		cp -f "$TMP_DIR/catalog.json" "$SYNC_DIR/catalog.json"
-		cp -f "$TMP_DIR/apps/"*.sh "$SYNC_DIR/apps/" 2>/dev/null || true
+		mv -f "$TMP_DIR/catalog.json" "$SYNC_DIR/catalog.json"
 		date -u +"%Y-%m-%dT%H:%M:%SZ" > "$SYNC_DIR/.synced_at"
-		log "SYNC_OK: Synced $COUNT app recipes into $SYNC_DIR"
+		log "SYNC_OK: Synced catalog metadata for $COUNT apps into $SYNC_DIR (recipes download on demand)"
 		exit 0
 		;;
 
@@ -182,11 +175,31 @@ case "$CMD" in
 		}
 		eval "$APP_META"
 
-		RECIPE="$CAT_DIR/apps/${APP_ID}.sh"
-		if [ ! -f "$RECIPE" ] && [ -f "$BUILTIN_DIR/apps/${APP_ID}.sh" ]; then
-			RECIPE="$BUILTIN_DIR/apps/${APP_ID}.sh"
+		# Download recipe script on demand from repository (with cached fallback if offline)
+		mkdir -p "$SYNC_DIR/apps"
+		RECIPE="$SYNC_DIR/apps/${APP_ID}.sh"
+		TMP_RECIPE="/tmp/pa200_recipe_${APP_ID}_$$.sh"
+		if curl -fsSL --connect-timeout 15 --retry 2 "$RAW_BASE/apps/${APP_ID}.sh" -o "$TMP_RECIPE" 2>/dev/null; then
+			if sh -n "$TMP_RECIPE" 2>/dev/null; then
+				chmod 755 "$TMP_RECIPE"
+				mv -f "$TMP_RECIPE" "$RECIPE"
+			else
+				rm -f "$TMP_RECIPE"
+				echo "ERROR: Downloaded recipe apps/${APP_ID}.sh failed POSIX shell syntax check."
+				exit 1
+			fi
+		else
+			rm -f "$TMP_RECIPE"
+			if [ -f "$RECIPE" ]; then
+				log "WARN: Online fetch failed; using locally cached recipe $RECIPE"
+			elif [ -f "$BUILTIN_DIR/apps/${APP_ID}.sh" ]; then
+				RECIPE="$BUILTIN_DIR/apps/${APP_ID}.sh"
+				log "WARN: Online fetch failed; using builtin recipe $RECIPE"
+			else
+				echo "ERROR: Internet connection is required to download recipe '${APP_ID}.sh' from ${RAW_BASE}/apps/${APP_ID}.sh"
+				exit 1
+			fi
 		fi
-		[ -f "$RECIPE" ] || { echo "ERROR: Recipe script not found: $RECIPE"; exit 1; }
 
 		NAME="${NAME:-$APP_DEF_NAME}"
 		RAM_LIMIT="${RAM_LIMIT:-$APP_DEF_RAM}"

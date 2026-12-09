@@ -1,20 +1,25 @@
-# PA-200 Community Scripts / LXC App Store (`v5.1.1`)
+# PA-200 Community Scripts / LXC App Store (`v5.2.0`)
 
-> [Back to README](../README.md) | [LXC Containers Guide](LXC_CONTAINERS.md)
+> [Back to README](../README.md) | [LXC Containers Guide](LXC_CONTAINERS.md) | [Independent Scripts Repository (`ph7ti/octeon-openwrt-scripts`)](https://github.com/ph7ti/octeon-openwrt-scripts)
 
-Inspired by [Proxmox VE Helper-Scripts](https://community-scripts.org/), **PA-200 Community Scripts** lets you deploy isolated, ready-to-use self-hosted services inside native **MIPS64 Big-Endian LXC containers** in a single click — either from the LuCI web UI (**Containers (LXC) → App Store / Scripts**) or via CLI (`pa200-app-deploy`).
+Inspired by [Proxmox VE Community Scripts](https://community-scripts.org/), **PA-200 Community Scripts** lets you deploy isolated, ready-to-use self-hosted services inside native **MIPS64 Big-Endian (`mips64_octeonplus`) LXC containers** in a single click — either from the LuCI web UI (**Containers (LXC) → App Store / Scripts**) or via CLI (`pa200-app-deploy`).
+
+> **Internet Connection Required:** Starting in **`v5.2.0`**, the Community Scripts catalog and recipes live in their own independent repository — **[`ph7ti/octeon-openwrt-scripts`](https://github.com/ph7ti/octeon-openwrt-scripts)** — so new services and recipe fixes ship independently of PA-200 kernel/firmware releases.
 
 ---
 
 ## 1. How It Works
 
-1. **Built-in + Live GitHub Catalog:**
-   - Every firmware image includes an offline snapshot in `/usr/share/pa200-scripts/`.
-   - Clicking **Sync Catalog (GitHub)** (or running `pa200-app-deploy sync`) downloads the latest [`community-scripts/catalog.json`](../community-scripts/catalog.json) and recipe scripts from GitHub into `/srv/lxc/.pa200-scripts/` — so new community apps become available **without reflashing firmware**.
-2. **1-Click Automated Deployment:**
-   - Creates a lean Alpine-like **OpenWrt 24.10 Slim Server** base container (`mips64_octeonplus`, `~2.2 MB` cached rootfs — auto-built offline via `opkg --offline-root` directly from official `downloads.openwrt.org` with LuCI, `uhttpd`, `rpcd`, `firewall4`, `dnsmasq`, PPP, and `kmod-*` stripped, keeping `procd`, `netifd`, `dropbear`, `opkg`, and `/bin/vi` + `vim` alias, with ports `:80/:443` free; `Alpine`/`Gentoo` also supported for custom recipes).
+1. **Decoupled Catalog + On-Demand Recipe Download (`v5.2.0`):**
+   - Clicking **Sync Catalog (GitHub)** (or running `pa200-app-deploy sync`) downloads **only `catalog.json`** (~25 KB, `< 2s`) from [`ph7ti/octeon-openwrt-scripts`](https://github.com/ph7ti/octeon-openwrt-scripts) into `/srv/lxc/.pa200-scripts/`.
+   - Individual recipe scripts (`apps/<app-id>.sh`) are downloaded **on demand** only when you click **Deploy** for that specific app, keeping firmware size lean and flash/storage usage minimal.
+2. **Automatic OpenWrt Lite Base Cache Pre-Fetch (`v5.2.0`):**
+   - As soon as the PA-200 detects an active internet connection (`hotplug.d/iface/99-pa200-rootfs-prefetch`), it automatically syncs `catalog.json` and pre-downloads + strips the **OpenWrt Lite** (`~2.2 MB`) base container rootfs in the background to `/srv/lxc/.cache/`.
+   - When you deploy your first container, the base image is already ready locally.
+3. **1-Click Automated Deployment:**
+   - Uses the cached **OpenWrt Lite** (`mips64_octeonplus`) server rootfs (auto-built via `opkg --offline-root` directly from official `downloads.openwrt.org` with LuCI, `uhttpd`, `rpcd`, `firewall4`, `dnsmasq`, PPP, and `kmod-*` stripped, keeping `procd`, `netifd`, `dropbear`, `opkg`, and `/bin/vi` + `vim` alias, with ports `:80/:443` free; `Alpine`/`Gentoo` also supported for custom recipes).
    - Configures network (`dhcp` or static IP), **separate Gateway & DNS Server(s)**, cgroup2 memory/CPU limits, optional `/dev/net/tun` pass-through (for VPN containers like Tailscale), and autostart.
-   - Runs `community-scripts/apps/<app-id>.sh` inside the container via `lxc-attach`.
+   - Downloads and runs `apps/<app-id>.sh` inside the container via `lxc-attach`.
    - Saves app metadata in `/srv/lxc/<name>/.pa200-app.json` so **Containers (LXC)** displays the app badge and a direct **Web UI** button alongside the auto-attach **Console**.
 
 ---

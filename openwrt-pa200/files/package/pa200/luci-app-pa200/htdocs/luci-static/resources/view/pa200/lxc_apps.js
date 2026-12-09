@@ -277,13 +277,35 @@ return view.extend({
 			}
 		}, _('Sync Catalog (GitHub)'));
 
+		const internetNotice = E('div', { 'class': 'pa200-card', 'style': 'border-left:4px solid #0ea5e9;padding:0.75rem 1rem;' }, [
+			E('div', { 'style': 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;' }, [
+				E('div', {}, [
+					E('strong', {}, _('Internet Connection Required · On-Demand Scripts')),
+					E('div', { 'class': 'pa200-subtitle', 'style': 'margin-top:0.2rem;' }, [
+						_('Catalog metadata is synced from '),
+						E('a', { 'href': 'https://github.com/ph7ti/octeon-openwrt-scripts', 'target': '_blank', 'rel': 'noopener' }, 'ph7ti/octeon-openwrt-scripts'),
+						_(' and individual app recipes are downloaded on demand when you click Deploy.')
+					])
+				]),
+				E('div', { 'style': 'display:flex;gap:0.4rem;flex-wrap:wrap;' }, [
+					badge(catalogData.online ? _('Internet: Online') : _('Internet: Offline'), catalogData.online ? 'ok' : 'warn'),
+					badge(
+						catalogData.rootfs_cached
+							? _('OpenWrt Lite Base: Cached')
+							: (catalogData.rootfs_prefetching ? _('OpenWrt Lite Base: Preparing...') : _('OpenWrt Lite Base: Pending')),
+						catalogData.rootfs_cached ? 'ok' : (catalogData.rootfs_prefetching ? 'warn' : 'muted')
+					)
+				])
+			])
+		]);
+
 		const root = E('div', { 'class': 'pa200-wrap' }, [
 			E('link', { 'rel': 'stylesheet', 'href': L.resource('pa200/pa200.css') }),
 			E('div', { 'class': 'pa200-header-bar' }, [
 				E('div', { 'class': 'pa200-title-block' }, [
-					E('h2', {}, _('PA-200 Community Scripts / LXC App Store')),
+					E('h2', {}, _('Octeon OpenWrt Lite / LXC App Store')),
 					E('div', { 'class': 'pa200-subtitle' }, [
-						_('1-click self-hosted services compiled natively for MIPS64 Big-Endian · Free SSD: '),
+						_('1-click self-hosted services for MIPS64 OcteonPlus · Free SSD: '),
 						fmtGb(catalogData.storage_avail_mb)
 					])
 				]),
@@ -293,6 +315,7 @@ return view.extend({
 					E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/containers/list') }, _('Containers'))
 				])
 			]),
+			internetNotice,
 			E('div', { 'class': 'pa200-card' }, [
 				E('div', { 'class': 'pa200-actions-bar', 'style': 'justify-content:space-between;flex-wrap:wrap;gap:0.6rem;' }, [
 					filterBar,

@@ -160,3 +160,51 @@ msgstr "Ligar"
 
 msgid "Turn Off"
 msgstr "Desligar"
+
+msgid "Online Update"
+msgstr "Atualização Online"
+
+msgid "PA-200 Online Firmware Update (OTA)"
+msgstr "Atualização Online de Firmware PA-200 (OTA)"
+
+msgid "Automatic 24-hour GitHub Release checker with SHA-256 verification and safe sysupgrade"
+msgstr "Verificação automática a cada 24h no GitHub Releases com validação SHA-256 e sysupgrade seguro"
+
+msgid "Check Now"
+msgstr "Verificar Agora"
+
+msgid "Checking..."
+msgstr "Verificando..."
+
+msgid "Download & Install Update"
+msgstr "Baixar e Instalar Atualização"
+
+msgid "Download & Install Now"
+msgstr "Baixar e Instalar Agora"
+
+msgid "Installed Version"
+msgstr "Versão Instalada"
+
+msgid "Latest GitHub Release"
+msgstr "Última Release no GitHub"
+
+msgid "Last Checked"
+msgstr "Última Verificação"
+
+msgid "Up to Date"
+msgstr "Atualizado"
+
+msgid "24-Hour Automatic Check Schedule"
+msgstr "Agendamento Automático (24 horas)"
+
+msgid "Check GitHub Releases automatically every 24 hours"
+msgstr "Verificar novas releases no GitHub automaticamente a cada 24 horas"
+
+msgid "Automatically download & flash updates unattended (reboots appliance automatically — use with caution)"
+msgstr "Baixar e instalar atualizações automaticamente sem intervenção (reinicia o equipamento automaticamente — use com cautela)"
+
+msgid "Save Schedule"
+msgstr "Salvar Agendamento"
+
+msgid "Internet Connection Required · On-Demand Scripts"
+msgstr "Conexão com Internet Necessária · Scripts Sob Demanda"

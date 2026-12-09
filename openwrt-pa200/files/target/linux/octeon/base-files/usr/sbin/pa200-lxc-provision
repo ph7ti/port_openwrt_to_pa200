@@ -23,11 +23,15 @@ CPUS="0-1"
 AUTOSTART="0"
 START_NOW="1"
 
+PREFETCH_OPENWRT="0"
+
 usage() {
 	cat <<'EOF'
 Usage: pa200-lxc-provision --name <name> --distro <openwrt|gentoo|alpine|custom> [options]
+       pa200-lxc-provision --prefetch-openwrt
 
 Options:
+  --prefetch-openwrt    Pre-download and build the OpenWrt Lite slim rootfs cache only
   --name <name>         Container name (alphanumeric, -, _, .)
   --distro <type>       openwrt | gentoo | alpine | custom
   --url <url|path>      Rootfs tarball URL or local path (required for custom)
@@ -45,6 +49,7 @@ EOF
 
 while [ $# -gt 0 ]; do
 	case "$1" in
+		--prefetch-openwrt) PREFETCH_OPENWRT="1" ;;
 		--name) shift; NAME="${1:-}" ;;
 		--distro) shift; DISTRO="${1:-}" ;;
 		--url) shift; CUSTOM_URL="${1:-}" ;;
@@ -62,6 +67,79 @@ while [ $# -gt 0 ]; do
 	esac
 	shift
 done
+
+if [ "$PREFETCH_OPENWRT" = "1" ]; then
+	CACHE_DIR="$LXC_PATH/.cache"
+	CACHE_TAR="$CACHE_DIR/openwrt-24.10.8-mips64-slim-rootfs.tar.gz"
+	PREFETCH_LOCK="/tmp/pa200-rootfs-prefetch.lock"
+	if [ -f "$CACHE_TAR" ]; then
+		echo "[$(date +%H:%M:%S)] OpenWrt Lite rootfs cache already ready: $CACHE_TAR"
+		exit 0
+	fi
+	if [ -f "$PREFETCH_LOCK" ]; then
+		OLD_PID="$(cat "$PREFETCH_LOCK" 2>/dev/null || true)"
+		if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+			echo "[$(date +%H:%M:%S)] Prefetch already running (PID $OLD_PID)."
+			exit 0
+		fi
+	fi
+	echo "$$" > "$PREFETCH_LOCK"
+	PF_TMP="/tmp/pa200_prefetch_$$"
+	PF_TAR="/tmp/pa200_prefetch_$$.tar"
+	PF_SQ="$PF_TMP/sq"
+	PF_MNT="$PF_TMP/mnt"
+	PF_ROOT="$PF_TMP/rootfs"
+	cleanup_prefetch() {
+		umount "$PF_MNT" 2>/dev/null || true
+		rm -rf "$PF_TMP" "$PF_TAR" "$CACHE_TAR.tmp" "$PREFETCH_LOCK" 2>/dev/null || true
+	}
+	trap 'cleanup_prefetch' EXIT INT TERM
+	mkdir -p "$CACHE_DIR" "$PF_SQ" "$PF_MNT" "$PF_ROOT"
+	URL="https://downloads.openwrt.org/releases/24.10.8/targets/octeon/generic/openwrt-24.10.8-octeon-generic-ubnt_edgerouter-lite-squashfs-sysupgrade.tar"
+	echo "[$(date +%H:%M:%S)] Pre-fetching OpenWrt 24.10.8 Lite rootfs base image..."
+	curl -fSL --connect-timeout 20 --retry 2 "$URL" -o "$PF_TAR"
+	tar -xf "$PF_TAR" -C "$PF_SQ"
+	rm -f "$PF_TAR"
+	SQ_IMG="$(ls -1 "$PF_SQ"/sysupgrade-*/root 2>/dev/null | head -n 1 || true)"
+	[ -n "$SQ_IMG" ] && [ -f "$SQ_IMG" ] || { echo "ERROR: Could not locate squashfs root image."; exit 1; }
+	mount -t squashfs -o loop,ro "$SQ_IMG" "$PF_MNT"
+	cp -a "$PF_MNT/." "$PF_ROOT/"
+	umount "$PF_MNT"
+	mkdir -p "$PF_ROOT/tmp" "$PF_ROOT/var/lock" "$PF_ROOT/var/run" "$PF_ROOT/dev" "$PF_ROOT/proc" "$PF_ROOT/sys"
+	chmod 1777 "$PF_ROOT/tmp"
+	opkg --offline-root "$PF_ROOT" -f "$PF_ROOT/etc/opkg.conf" remove --autoremove \
+		luci luci-ssl uhttpd-mod-ubus px5g-mbedtls \
+		rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-ucode \
+		firewall4 dnsmasq odhcpd-ipv6only odhcp6c \
+		ppp-mod-pppoe ppp e2fsprogs mkf2fs \
+		procd-ujail urngd urandom-seed \
+		kmod-usb-dwc3-octeon kmod-usb-dwc3 kmod-usb-core kmod-nls-base \
+		kmod-pppoe kmod-pppox kmod-ppp kmod-slhc kmod-lib-crc-ccitt \
+		kmod-nft-offload kmod-nft-nat kmod-nft-fib kmod-nft-core kmod-nfnetlink \
+		kmod-nf-reject6 kmod-nf-reject kmod-nf-nat kmod-nf-log6 kmod-nf-log \
+		kmod-nf-flow kmod-nf-conntrack6 kmod-nf-conntrack \
+		kmod-lib-lzo kmod-lib-crc32c >/dev/null 2>&1 || true
+	opkg --offline-root "$PF_ROOT" -f "$PF_ROOT/etc/opkg.conf" remove --autoremove \
+		uhttpd rpcd libiwinfo20230701 libiwinfo-data \
+		kmod-crypto-acompress kmod-crypto-crc32c kmod-crypto-hash >/dev/null 2>&1 || true
+	opkg --offline-root "$PF_ROOT" -f "$PF_ROOT/etc/opkg.conf" remove --force-depends \
+		procd-seccomp >/dev/null 2>&1 || true
+	rm -rf "$PF_ROOT/lib/modules" "$PF_ROOT/www" 2>/dev/null || true
+	rm -f "$PF_ROOT"/etc/board.d/* "$PF_ROOT"/etc/uci-defaults/* \
+		"$PF_ROOT"/etc/rc.d/*dnsmasq* "$PF_ROOT"/etc/rc.d/*odhcpd* \
+		"$PF_ROOT"/etc/rc.d/*firewall* "$PF_ROOT"/etc/rc.d/*sysfixtime* \
+		"$PF_ROOT"/etc/rc.d/*led* "$PF_ROOT"/etc/rc.d/*sysntpd* \
+		"$PF_ROOT"/etc/rc.d/*gpio_switch* "$PF_ROOT"/etc/rc.d/*packet_steering* \
+		"$PF_ROOT"/etc/rc.d/*ucitrack* "$PF_ROOT"/etc/rc.d/*uhttpd* \
+		"$PF_ROOT"/etc/rc.d/*rpcd* 2>/dev/null || true
+	if [ -f "$PF_ROOT/etc/profile" ] && ! grep -q "alias vim=" "$PF_ROOT/etc/profile"; then
+		printf '\n# Fallback vim alias to BusyBox vi unless full vim is installed\ncommand -v vim >/dev/null 2>&1 || alias vim="vi"\n' >> "$PF_ROOT/etc/profile"
+	fi
+	tar --numeric-owner -czpf "$CACHE_TAR.tmp" -C "$PF_ROOT" .
+	mv -f "$CACHE_TAR.tmp" "$CACHE_TAR"
+	echo "[$(date +%H:%M:%S)] PREFETCH_OK: OpenWrt Lite rootfs cached -> $CACHE_TAR"
+	exit 0
+fi
 
 if [ -z "$NAME" ] || ! echo "$NAME" | grep -qE '^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$'; then
 	echo "ERROR: Invalid container name '$NAME'."

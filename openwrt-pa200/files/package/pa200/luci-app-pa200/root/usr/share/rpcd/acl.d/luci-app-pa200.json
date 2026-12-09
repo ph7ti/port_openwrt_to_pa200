@@ -16,6 +16,7 @@
 					"getLxcCheckConfig",
 					"lxcGetConfig",
 					"getSwapfileStatus",
+					"getOtaStatus",
 					"runArpScan"
 				],
 				"mwan3": [
@@ -26,6 +27,7 @@
 				"pa200_fan",
 				"pa200_lb",
 				"pa200_usb",
+				"pa200_ota",
 				"mwan3",
 				"network",
 				"firewall",
@@ -54,13 +56,17 @@
 					"deployLxcApp",
 					"lxcSaveConfig",
 					"lxcExec",
-					"configureSwapfile"
+					"configureSwapfile",
+					"checkOtaUpdate",
+					"runOtaUpgrade",
+					"saveOtaConfig"
 				]
 			},
 			"uci": [
 				"pa200_fan",
 				"pa200_lb",
-				"pa200_usb"
+				"pa200_usb",
+				"pa200_ota"
 			]
 		}
 	}
