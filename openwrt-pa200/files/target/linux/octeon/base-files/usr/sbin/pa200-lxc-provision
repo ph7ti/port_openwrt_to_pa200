@@ -127,7 +127,8 @@ write_resolv_conf() {
 	local target="$1"
 	local list="$2"
 	mkdir -p "$(dirname "$target")"
-	: > "$target"
+	# Remove symlinks first (e.g. /etc/resolv.conf -> /tmp/resolv.conf) so we NEVER clobber host /tmp/resolv.conf
+	rm -f "$target"
 	if [ -n "$list" ]; then
 		for ns in $list; do
 			echo "nameserver $ns" >> "$target"

@@ -252,14 +252,26 @@ TUNEOF
 
 		CT_IP=""
 		log "Waiting for container network interface eth0..."
-		for i in $(seq 1 35); do
+		for i in $(seq 1 60); do
 			CT_IP="$(lxc-info -n "$NAME" -iH 2>/dev/null | head -n 1 || true)"
 			if [ -n "$CT_IP" ]; then
 				log "Container '${NAME}' obtained IP: ${CT_IP}"
 				break
 			fi
+			# Wake udhcpc if bridge forwarding delay caused initial discovers to drop
+			if [ "$IP_CFG" = "dhcp" ]; then
+				case "$i" in
+					8|16|25|35|45)
+						lxc-attach -n "$NAME" -- sh -c 'killall -SIGUSR1 udhcpc 2>/dev/null || ifup lan 2>/dev/null || true' >/dev/null 2>&1 || true
+						;;
+				esac
+			fi
 			sleep 1
 		done
+		if [ -z "$CT_IP" ] && [ "$IP_CFG" != "none" ]; then
+			echo "ERROR: Container '${NAME}' did not obtain an IP address after 60s."
+			exit 1
+		fi
 		sleep 2
 
 		# Ensure DNS works inside running container (note: OpenWrt /tmp is tmpfs!)

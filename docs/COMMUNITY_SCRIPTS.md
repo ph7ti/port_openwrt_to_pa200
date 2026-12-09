@@ -93,3 +93,22 @@ Adding a new service takes just **2 files** (no firmware rebuild required!):
    - Set `"distro": "alpine"` or `"distro": "gentoo"` to build recipes using Alpine 3.14 (`apk`) or Gentoo (`emerge`) base images.
    - Set `"needs_tun": true` if the service requires `/dev/net/tun` inside the container.
 3. Merge to `main` — every PA-200 immediately receives the new script when clicking **Sync Catalog (GitHub)**!
+
+---
+
+## 5. Automated E2E Deployment & Compatibility Tests
+
+Before pushing new or updated recipes to `main`, run [`scripts/test_community_apps.sh`](../scripts/test_community_apps.sh) against a live PA-200:
+
+```sh
+# Run full 3-phase validation + live deploy + functional checks across all catalog apps
+./scripts/test_community_apps.sh --host 192.168.0.130
+
+# Run only static schema + POSIX shell validation (offline)
+./scripts/test_community_apps.sh --static-only
+
+# Test a subset of apps and preserve any failed container for inspection
+./scripts/test_community_apps.sh --host 192.168.0.130 --apps "mariadb nginx-php8 postgresql" --keep-failed
+```
+
+Per-app logs and the Markdown summary matrix are saved in `/tmp/pa200_app_tests/SUMMARY.md`. Each test deploys a temporary `t-<app>` container, verifies process health, listening sockets, and protocol responses (`SELECT 1`, PHP HTTP `200`, `PING/PONG`, MQTT publish, HTTP proxy `200`, Web UI HTML, `/dev/net/tun`), then stops and destroys the temporary container automatically.

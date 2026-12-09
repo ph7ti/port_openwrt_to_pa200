@@ -2,11 +2,17 @@
 # PA-200 Community Script: Tor + Privoxy Privacy Gateway
 set -eu
 opkg update
-opkg install tor privoxy ca-bundle
+opkg install tor privoxy ca-bundle || {
+	sleep 3
+	opkg update
+	opkg install tor privoxy ca-bundle
+}
 
-mkdir -p /etc/tor
+mkdir -p /etc/tor /var/lib/tor
 cat > /etc/tor/torrc <<'TORRC'
+Log notice syslog
 DataDirectory /var/lib/tor
+User tor
 SocksPort 0.0.0.0:9050
 SocksPolicy accept 192.168.0.0/16
 SocksPolicy accept 10.0.0.0/8
@@ -25,6 +31,11 @@ fi
 /etc/init.d/tor restart
 /etc/init.d/privoxy enable
 /etc/init.d/privoxy restart
+
+for _i in 1 2 3 4 5 6; do
+	netstat -tln 2>/dev/null | grep -q ":9050" && netstat -tln 2>/dev/null | grep -q ":8118" && break
+	sleep 1
+done
 
 cat > /root/PA200_APP_INFO.txt <<'INFO'
 === Tor + Privoxy Privacy Gateway ===
