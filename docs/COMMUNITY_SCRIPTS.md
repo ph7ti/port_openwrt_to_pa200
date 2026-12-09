@@ -12,7 +12,7 @@ Inspired by [Proxmox VE Helper-Scripts](https://community-scripts.org/), **PA-20
    - Every firmware image includes an offline snapshot in `/usr/share/pa200-scripts/`.
    - Clicking **Sync Catalog (GitHub)** (or running `pa200-app-deploy sync`) downloads the latest [`community-scripts/catalog.json`](../community-scripts/catalog.json) and recipe scripts from GitHub into `/srv/lxc/.pa200-scripts/` — so new community apps become available **without reflashing firmware**.
 2. **1-Click Automated Deployment:**
-   - Creates a lightweight isolated base container (`OpenWrt 24.10 mips64`, ~4 MB base, or `Alpine`/`Gentoo` for future recipes).
+   - Creates a lean Alpine-like **OpenWrt 24.10 Slim Server** base container (`mips64_octeonplus`, `~2.2 MB` cached rootfs — auto-built offline via `opkg --offline-root` directly from official `downloads.openwrt.org` with LuCI, `uhttpd`, `rpcd`, `firewall4`, `dnsmasq`, PPP, and `kmod-*` stripped, keeping `procd`, `netifd`, `dropbear`, `opkg`, and `/bin/vi` + `vim` alias, with ports `:80/:443` free; `Alpine`/`Gentoo` also supported for custom recipes).
    - Configures network (`dhcp` or static IP), **separate Gateway & DNS Server(s)**, cgroup2 memory/CPU limits, optional `/dev/net/tun` pass-through (for VPN containers like Tailscale), and autostart.
    - Runs `community-scripts/apps/<app-id>.sh` inside the container via `lxc-attach`.
    - Saves app metadata in `/srv/lxc/<name>/.pa200-app.json` so **Containers (LXC)** displays the app badge and a direct **Web UI** button alongside the auto-attach **Console**.

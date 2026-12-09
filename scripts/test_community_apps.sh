@@ -174,7 +174,8 @@ state="$(lxc-info -n "$ct" -sH 2>/dev/null || echo STOPPED)"
 [ "$state" = "RUNNING" ] || { echo "FAIL: container state is $state"; exit 12; }
 ct_ip="$(lxc-info -n "$ct" -iH 2>/dev/null | head -n 1 || true)"
 [ -n "$ct_ip" ] || { echo "FAIL: container has no IPv4"; exit 13; }
-echo "META_OK: state=$state ip=$ct_ip"
+lxc-attach -n "$ct" -- sh -c 'which vi >/dev/null && ! pidof uhttpd >/dev/null 2>&1' || { echo "FAIL: slim base check failed (vi missing or uhttpd running)"; exit 14; }
+echo "META_OK: state=$state ip=$ct_ip (slim base + vi OK)"
 
 sleep 3
 
@@ -196,8 +197,8 @@ case "$app" in
     ;;
   squid-proxy)
     lxc-attach -n "$ct" -- sh -c '(pidof squid >/dev/null || ps w | grep -q "[s]quid") && netstat -tln | grep -q ":3128"' || { dump_diag; exit 20; }
-    code="$(curl -s -o /dev/null -w '%{http_code}' --proxy "http://${ct_ip}:3128" "http://${ct_ip}:80/" 2>/dev/null || true)"
-    echo "$code" | grep -qE '^(200|301|302)$' || { echo "FAIL: squid HTTP proxy check returned HTTP $code"; dump_diag; exit 20; }
+    code="$(curl -s -o /dev/null -w '%{http_code}' --proxy "http://${ct_ip}:3128" "http://192.168.1.1/" 2>/dev/null || true)"
+    echo "$code" | grep -qE '^(200|301|302|307|308)$' || { echo "FAIL: squid HTTP proxy check returned HTTP $code"; dump_diag; exit 20; }
     detail="squid running + TCP :3128 listening + HTTP proxy check ($code) OK"
     ;;
   tor-privoxy)

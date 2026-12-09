@@ -164,14 +164,14 @@ ROOTFS="$LXC_PATH/$NAME/rootfs"
 case "$DISTRO" in
 	openwrt)
 		CACHE_DIR="$LXC_PATH/.cache"
-		CACHE_TAR="$CACHE_DIR/openwrt-24.10.8-mips64-rootfs.tar.gz"
+		CACHE_TAR="$CACHE_DIR/openwrt-24.10.8-mips64-slim-rootfs.tar.gz"
 		if [ -n "$CUSTOM_URL" ]; then
 			download_or_copy "$CUSTOM_URL" "$TMP_TAR"
 			log "Extracting custom OpenWrt rootfs..."
 			tar -xzpf "$TMP_TAR" -C "$ROOTFS" --numeric-owner
 			rm -f "$TMP_TAR"
 		elif [ -f "$CACHE_TAR" ]; then
-			log "Using cached OpenWrt 24.10.8 mips64 container rootfs ($CACHE_TAR)..."
+			log "Using cached OpenWrt 24.10.8 slim server rootfs ($CACHE_TAR)..."
 			tar -xzpf "$CACHE_TAR" -C "$ROOTFS" --numeric-owner
 		else
 			URL="https://downloads.openwrt.org/releases/24.10.8/targets/octeon/generic/openwrt-24.10.8-octeon-generic-ubnt_edgerouter-lite-squashfs-sysupgrade.tar"
@@ -179,7 +179,7 @@ case "$DISTRO" in
 			SQ_DIR="/tmp/pa200_sq_${NAME}_$$"
 			SQ_MNT="/tmp/pa200_sqmnt_${NAME}_$$"
 			mkdir -p "$SQ_DIR" "$SQ_MNT"
-			log "Extracting OpenWrt 24.10.8 squashfs rootfs..."
+			log "Extracting official OpenWrt 24.10.8 squashfs rootfs..."
 			tar -xf "$TMP_TAR" -C "$SQ_DIR"
 			rm -f "$TMP_TAR"
 			SQ_IMG="$(ls -1 "$SQ_DIR"/sysupgrade-*/root 2>/dev/null | head -n 1 || true)"
@@ -194,20 +194,56 @@ case "$DISTRO" in
 			umount "$SQ_MNT"
 			rm -rf "$SQ_DIR" "$SQ_MNT"
 
-			# Strip host-router scripts so container never runs rogue DHCP/firewall or board hw init
+			mkdir -p "$ROOTFS/tmp" "$ROOTFS/var/lock" "$ROOTFS/var/run" "$ROOTFS/dev" "$ROOTFS/proc" "$ROOTFS/sys"
+			chmod 1777 "$ROOTFS/tmp"
+
+			# Build lean Alpine-like server rootfs (~2.2 MB) by stripping home-router stack
+			# offline (--offline-root) so prerm scripts NEVER touch the host firewall/network namespace.
+			# Preserves base-files, procd, netifd, dropbear, busybox (with /bin/vi), and opkg.
+			log "Stripping home-router packages offline (LuCI, uhttpd, rpcd, firewall4, dnsmasq, PPP, kmods) for slim server base..."
+			opkg --offline-root "$ROOTFS" -f "$ROOTFS/etc/opkg.conf" remove --autoremove \
+				luci luci-ssl uhttpd-mod-ubus px5g-mbedtls \
+				rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-ucode \
+				firewall4 dnsmasq odhcpd-ipv6only odhcp6c \
+				ppp-mod-pppoe ppp e2fsprogs mkf2fs \
+				procd-ujail urngd urandom-seed \
+				kmod-usb-dwc3-octeon kmod-usb-dwc3 kmod-usb-core kmod-nls-base \
+				kmod-pppoe kmod-pppox kmod-ppp kmod-slhc kmod-lib-crc-ccitt \
+				kmod-nft-offload kmod-nft-nat kmod-nft-fib kmod-nft-core kmod-nfnetlink \
+				kmod-nf-reject6 kmod-nf-reject kmod-nf-nat kmod-nf-log6 kmod-nf-log \
+				kmod-nf-flow kmod-nf-conntrack6 kmod-nf-conntrack \
+				kmod-lib-lzo kmod-lib-crc32c >/dev/null 2>&1 || true
+			opkg --offline-root "$ROOTFS" -f "$ROOTFS/etc/opkg.conf" remove --autoremove \
+				uhttpd rpcd libiwinfo20230701 libiwinfo-data \
+				kmod-crypto-acompress kmod-crypto-crc32c kmod-crypto-hash >/dev/null 2>&1 || true
+			opkg --offline-root "$ROOTFS" -f "$ROOTFS/etc/opkg.conf" remove --force-depends \
+				procd-seccomp >/dev/null 2>&1 || true
+
+			# Strip host-router scripts, unused kernel modules, and LuCI webroot
+			rm -rf "$ROOTFS/lib/modules" "$ROOTFS/www" 2>/dev/null || true
 			rm -f "$ROOTFS"/etc/board.d/* \
 			      "$ROOTFS"/etc/uci-defaults/* \
 			      "$ROOTFS"/etc/rc.d/*dnsmasq* \
 			      "$ROOTFS"/etc/rc.d/*odhcpd* \
 			      "$ROOTFS"/etc/rc.d/*firewall* \
 			      "$ROOTFS"/etc/rc.d/*sysfixtime* \
-			      "$ROOTFS"/etc/rc.d/*led* 2>/dev/null || true
-			mkdir -p "$ROOTFS/tmp" "$ROOTFS/var/lock" "$ROOTFS/var/run" "$ROOTFS/dev" "$ROOTFS/proc" "$ROOTFS/sys"
-			chmod 1777 "$ROOTFS/tmp"
+			      "$ROOTFS"/etc/rc.d/*led* \
+			      "$ROOTFS"/etc/rc.d/*sysntpd* \
+			      "$ROOTFS"/etc/rc.d/*gpio_switch* \
+			      "$ROOTFS"/etc/rc.d/*packet_steering* \
+			      "$ROOTFS"/etc/rc.d/*ucitrack* \
+			      "$ROOTFS"/etc/rc.d/*uhttpd* \
+			      "$ROOTFS"/etc/rc.d/*rpcd* 2>/dev/null || true
 
-			# Save clean base rootfs cache (~4 MB) so future deploys take ~1 second
+			# Ensure vi (BusyBox /bin/vi) is ready and provide a non-conflicting 'vim' alias for interactive shells
+			if [ -f "$ROOTFS/etc/profile" ] && ! grep -q "alias vim=" "$ROOTFS/etc/profile"; then
+				printf '\n# Fallback vim alias to BusyBox vi unless full vim is installed\ncommand -v vim >/dev/null 2>&1 || alias vim="vi"\n' >> "$ROOTFS/etc/profile"
+			fi
+
+			# Save clean slim server rootfs cache (~2.2 MB) so future deploys take <1 second
 			mkdir -p "$CACHE_DIR"
-			log "Caching clean OpenWrt 24.10.8 mips64 rootfs -> $CACHE_TAR"
+			rm -f "$CACHE_DIR/openwrt-24.10.8-mips64-rootfs.tar.gz" 2>/dev/null || true
+			log "Caching slim OpenWrt 24.10.8 mips64 server rootfs -> $CACHE_TAR"
 			tar --numeric-owner -czpf "$CACHE_TAR" -C "$ROOTFS" . || rm -f "$CACHE_TAR"
 		fi
 
