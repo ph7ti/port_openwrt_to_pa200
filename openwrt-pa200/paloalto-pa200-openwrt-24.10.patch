@@ -132,8 +132,9 @@ index b8a8567..da46e5a 100755
  
 +	if [ "${board}" = "paloalto,pa-200" ] && [ -x /usr/sbin/resize2fs ]; then
 +		echo "expanding PA-200 ext4 rootfs on ${rootfs} to full SSD capacity"
++		swapoff -a 2>/dev/null || true
 +		[ -x /usr/sbin/e2fsck ] && /usr/sbin/e2fsck -f -y "${rootfs}" || true
-+		/usr/sbin/resize2fs "${rootfs}" || true
++		/usr/sbin/resize2fs -f "${rootfs}" || true
 +	fi
 +
  	sync

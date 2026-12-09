@@ -43,25 +43,37 @@ pa200-app-deploy install mosquitto --name mqtt --autostart 1
 
 ---
 
-## 3. Curated Initial Catalog (17 Native `mips64_octeonplus` Services)
+## 3. Curated Catalog (29 Verified Native `mips64_octeonplus` Services)
 
 | Category | App ID | Service | Default RAM | Default Ports / Web UI |
 | :--- | :--- | :--- | :--- | :--- |
 | **DNS & Privacy** | `adguardhome` | AdGuard Home | 512M | `53/udp,tcp`, Web `:3000` → `:80` |
 | **DNS & Privacy** | `unbound-dnscrypt` | Unbound + DNSCrypt-Proxy2 | 256M | `53/udp,tcp` |
+| **DNS & Privacy** | `powerdns` | PowerDNS Authoritative (SQLite3 + API) | 256M | `53/udp,tcp`, Web/API `:8081` |
 | **DNS & Privacy** | `squid-proxy` | Squid Caching Proxy | 512M | `3128/tcp` |
 | **DNS & Privacy** | `tor-privoxy` | Tor + Privoxy Gateway | 256M | `8118/tcp` (HTTP), `9050/tcp` (SOCKS5) |
 | **Web & Dev** | `nginx-php8` | Nginx SSL + PHP 8.3 (LEMP) | 512M | Web `:80` / `:443` |
 | **Web & Dev** | `git-server` | Git Server (OpenSSH + HTTP) | 256M | `22/tcp` |
 | **Web & Dev** | `python3-box` | Python 3.11 Automation Box | 512M | `22/tcp` |
+| **Productivity & Tools** | `homer` | Homer Homelab Dashboard | 128M | Web `:80` |
+| **Productivity & Tools** | `cyberchef` | CyberChef Offline Toolkit (GCHQ) | 128M | Web `:80` |
+| **Productivity & Tools** | `dokuwiki` | DokuWiki Technical Wiki (PHP 8.3) | 256M | Web `:80/install.php` |
+| **Productivity & Tools** | `privatebin` | PrivateBin Encrypted Pastebin | 256M | Web `:80` |
+| **Productivity & Tools** | `radicale` | Radicale 3 (CalDAV / CardDAV) | 256M | Web `:5232` |
+| **Productivity & Tools** | `freshrss` | FreshRSS News Aggregator | 256M | Web `:80` |
+| **Productivity & Tools** | `wallos` | Wallos Subscription Tracker | 256M | Web `:80` |
 | **Databases** | `postgresql` | PostgreSQL 15 | 1024M | `5432/tcp` |
 | **Databases** | `mariadb` | MariaDB 11.4 LTS | 1024M | `3306/tcp` |
 | **Databases** | `redis` | Redis 6 | 512M | `6379/tcp` |
 | **IoT & Monitoring** | `mosquitto` | Eclipse Mosquitto MQTT | 256M | `1883/tcp`, `9001/tcp` |
 | **IoT & Monitoring** | `netdata` | Netdata Real-Time Monitor | 512M | Web `:19999` |
+| **IoT & Monitoring** | `go2rtc` | go2rtc Camera Gateway (RTSP/WebRTC) | 256M | Web `:1984`, RTSP `:8554`, WebRTC `:8555` |
 | **Files & Media** | `syncthing` | Syncthing P2P File Sync | 512M | Web `:8384`, `22000/tcp,udp` |
 | **Files & Media** | `transmission` | Transmission Web BitTorrent | 512M | Web `:9091/transmission/web/` |
+| **Files & Media** | `openlist` | OpenList Unified File Portal | 256M | Web `:5244` |
+| **Files & Media** | `rclone` | Rclone Multi-Cloud Sync + React Web UI | 256M | Web `:5572` |
 | **VPN & Network** | `tailscale` | Tailscale Mesh / Subnet Node | 256M | `41641/udp` (`/dev/net/tun` auto-enabled) |
+| **VPN & Network** | `netbird` | NetBird Zero-Trust Mesh VPN | 256M | `51820/udp` (`/dev/net/tun` auto-enabled) |
 | **VPN & Network** | `cloudflared` | Cloudflare Zero-Trust Tunnel | 256M | Outbound only |
 | **VPN & Network** | `freeradius` | FreeRADIUS 3 (802.1X / VPN) | 256M | `1812/udp`, `1813/udp` |
 

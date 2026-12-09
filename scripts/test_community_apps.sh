@@ -269,6 +269,67 @@ case "$app" in
     lxc-attach -n "$ct" -- sh -c 'pidof radiusd >/dev/null && netstat -uln | grep -q ":1812" && which radtest >/dev/null' || { dump_diag; exit 30; }
     detail="radiusd running + UDP :1812 listening + radtest ready"
     ;;
+  homer)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && netstat -tln | grep -q ":80"' || { dump_diag; exit 31; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "homer" || { echo "FAIL: homer HTML check failed"; dump_diag; exit 31; }
+    curl -fsSL "http://${ct_ip}/assets/config.yml" | grep -q "PA-200" || { echo "FAIL: homer config.yml check failed"; dump_diag; exit 31; }
+    detail="nginx :80 listening + Homer UI & config.yml rendered OK"
+    ;;
+  cyberchef)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && netstat -tln | grep -q ":80"' || { dump_diag; exit 32; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "cyberchef" || { echo "FAIL: cyberchef HTML check failed"; dump_diag; exit 32; }
+    detail="nginx :80 listening + CyberChef offline app served OK"
+    ;;
+  netbird)
+    lxc-attach -n "$ct" -- sh -c 'pidof netbird >/dev/null && [ -c /dev/net/tun ] && netbird version >/dev/null' || { dump_diag; exit 33; }
+    detail="netbird daemon running + /dev/net/tun present + CLI OK"
+    ;;
+  powerdns)
+    lxc-attach -n "$ct" -- sh -c '(pidof pdns_server >/dev/null || ps w | grep -q "[p]dns_server") && netstat -uln | grep -q ":53" && netstat -tln | grep -q ":8081"' || { dump_diag; exit 34; }
+    curl -fsSL -H "X-API-Key: pa200-pdns-api" "http://${ct_ip}:8081/api/v1/servers/localhost" | grep -qi "authoritative" || { echo "FAIL: powerdns REST API check failed"; dump_diag; exit 34; }
+    detail="pdns_server :53 + :8081 REST API responding OK"
+    ;;
+  radicale)
+    lxc-attach -n "$ct" -- sh -c '(pidof radicale3 >/dev/null || ps w | grep -q "[r]adicale") && netstat -tln | grep -q ":5232"' || { dump_diag; exit 35; }
+    curl -sI "http://${ct_ip}:5232/" | grep -qE "200|301|302" || { echo "FAIL: radicale Web UI check failed"; dump_diag; exit 35; }
+    detail="radicale3 :5232 CalDAV/CardDAV listening & responding OK"
+    ;;
+  freshrss)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 36; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "freshrss" || { echo "FAIL: freshrss HTTP check failed"; dump_diag; exit 36; }
+    detail="nginx + php8-fpm :80 + FreshRSS UI rendered OK"
+    ;;
+  wallos)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 37; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "wallos" || { echo "FAIL: wallos HTTP check failed"; dump_diag; exit 37; }
+    detail="nginx + php8-fpm :80 + Wallos UI rendered OK"
+    ;;
+  go2rtc)
+    lxc-attach -n "$ct" -- sh -c 'pidof go2rtc >/dev/null && netstat -tln | grep -q ":1984"' || { dump_diag; exit 38; }
+    curl -fsSL "http://${ct_ip}:1984/api" | grep -qi "version" || { echo "FAIL: go2rtc /api check failed"; dump_diag; exit 38; }
+    detail="go2rtc :1984 listening + /api JSON responding OK"
+    ;;
+  openlist)
+    lxc-attach -n "$ct" -- sh -c 'pidof openlist >/dev/null && netstat -tln | grep -q ":5244"' || { dump_diag; exit 39; }
+    curl -fsSL "http://${ct_ip}:5244/" | grep -qiE "openlist|alist|html" || { echo "FAIL: openlist HTTP check failed"; dump_diag; exit 39; }
+    detail="openlist :5244 listening & Web UI rendered OK"
+    ;;
+  rclone)
+    lxc-attach -n "$ct" -- sh -c 'pidof rclone >/dev/null && netstat -tln | grep -q ":5572"' || { dump_diag; exit 40; }
+    curl -fsSL -u "admin:pa200rclone" "http://${ct_ip}:5572/" | grep -qi "rclone" || { echo "FAIL: rclone Web UI check failed"; dump_diag; exit 40; }
+    curl -fsSL -X POST -u "admin:pa200rclone" "http://${ct_ip}:5572/core/version" | grep -q '"version"' || { echo "FAIL: rclone RC API check failed"; dump_diag; exit 40; }
+    detail="rclone rcd :5572 listening + React Web UI & RC API OK"
+    ;;
+  dokuwiki)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 41; }
+    curl -fsSL "http://${ct_ip}/install.php" | grep -qi "dokuwiki" || { echo "FAIL: dokuwiki install.php check failed"; dump_diag; exit 41; }
+    detail="nginx + php8-fpm :80 + DokuWiki installer rendered OK"
+    ;;
+  privatebin)
+    lxc-attach -n "$ct" -- sh -c 'pidof nginx >/dev/null && (pidof php8-fpm >/dev/null || pidof php-fpm >/dev/null) && netstat -tln | grep -q ":80"' || { dump_diag; exit 42; }
+    curl -fsSL "http://${ct_ip}/" | grep -qi "privatebin" || { echo "FAIL: privatebin HTTP check failed"; dump_diag; exit 42; }
+    detail="nginx + php8-fpm :80 + PrivateBin UI rendered OK"
+    ;;
   *)
     echo "FAIL: No functional test defined for '$app'"
     exit 99
