@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "catalog_version": "5.1.0",
+  "catalog_version": "5.1.1",
   "repo": "ph7ti/port_openwrt_to_pa200",
-  "updated_at": "2026-12-08",
+  "updated_at": "2026-12-09",
   "apps": [
     {
       "id": "adguardhome",

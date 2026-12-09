@@ -181,7 +181,7 @@ return view.extend({
 			dom.content(sourceBadge, badge(
 				catalogData.source === 'github'
 					? (_('GitHub Synced') + (catalogData.synced_at ? ' · ' + catalogData.synced_at : ''))
-					: (_('Built-in Catalog v') + (catalogData.catalog_version || '5.1.0')),
+					: (_('Built-in Catalog v') + (catalogData.catalog_version || '5.1.1')),
 				catalogData.source === 'github' ? 'ok' : 'info'
 			));
 

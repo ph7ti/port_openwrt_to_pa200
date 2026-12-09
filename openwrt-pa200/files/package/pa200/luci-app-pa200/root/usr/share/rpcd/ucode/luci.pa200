@@ -1688,7 +1688,7 @@ const methods = {
 			return {
 				source,
 				synced_at,
-				catalog_version: cat.catalog_version ?? '5.1.0',
+				catalog_version: cat.catalog_version ?? '5.1.1',
 				updated_at: cat.updated_at ?? '',
 				repo: cat.repo ?? 'ph7ti/port_openwrt_to_pa200',
 				apps: cat.apps ?? [],

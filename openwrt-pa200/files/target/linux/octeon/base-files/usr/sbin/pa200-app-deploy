@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# PA-200 Community Scripts / LXC App Store Deploy Engine (v5.1.0)
+# PA-200 Community Scripts / LXC App Store Deploy Engine (v5.1.1)
 # Usage:
 #   pa200-app-deploy list
 #   pa200-app-deploy sync
@@ -29,7 +29,7 @@ active_catalog_dir() {
 
 usage() {
 	cat <<'EOF'
-PA-200 Community Scripts / LXC App Deployer (v5.1.0)
+PA-200 Community Scripts / LXC App Deployer (v5.1.1)
 
 Commands:
   pa200-app-deploy list

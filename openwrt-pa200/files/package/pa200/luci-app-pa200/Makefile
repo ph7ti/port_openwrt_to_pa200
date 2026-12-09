@@ -8,7 +8,7 @@ LUCI_DESCRIPTION:=Unified LuCI dashboard for Palo Alto Networks PA-200 hardware 
 LUCI_DEPENDS:=+luci-base +rpcd-mod-ucode
 LUCI_PKGARCH:=all
 
-PKG_VERSION:=5.1.0
+PKG_VERSION:=5.1.1
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_MAINTAINER:=PA-200 OpenWrt Contributors
