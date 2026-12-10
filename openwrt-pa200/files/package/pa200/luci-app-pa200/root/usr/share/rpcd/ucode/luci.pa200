@@ -175,7 +175,7 @@ const MANAGED_SERVICES = [
 
 	{ id: 'swanctl', name: 'strongSwan IPsec IKEv2', category: 'VPN & Edge Proxy', procs: ['charon'], luci_path: 'admin/status/strongswan' },
 	{ id: 'openvpn', name: 'OpenVPN Server/Client', category: 'VPN & Edge Proxy', procs: ['openvpn'], luci_path: 'admin/vpn/openvpn' },
-	{ id: 'tailscale', name: 'Tailscale Mesh VPN', category: 'VPN & Edge Proxy', procs: ['tailscaled'], luci_path: null },
+	{ id: 'tailscale', name: 'Tailscale Mesh VPN', category: 'VPN & Edge Proxy', procs: ['tailscaled'], luci_path: 'admin/pa200/tailscale' },
 	{ id: 'haproxy', name: 'HAProxy 3.0 Load Balancer', category: 'VPN & Edge Proxy', procs: ['haproxy'], luci_path: 'admin/pa200/lb' },
 	{ id: 'keepalived', name: 'Keepalived HA (VRRP)', category: 'VPN & Edge Proxy', procs: ['keepalived'], luci_path: 'admin/services/keepalived/globals' },
 	{ id: 'acme', name: 'ACME Let\'s Encrypt TLS', category: 'VPN & Edge Proxy', uci_any_enabled: ['acme', 'cert'], luci_path: 'admin/services/acme' },
@@ -200,6 +200,80 @@ const UCI_GATED_SERVICES = {
 
 const VALID_ACTIONS = { start: 1, stop: 1, restart: 1, enable: 1, disable: 1 };
 
+function parse_proc_stat_cpu() {
+	const raw = read_str('/proc/stat') ?? '';
+	const out = {};
+	for (let line in split(raw, '\n')) {
+		let m = match(line, /^(cpu[0-9]*)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)/);
+		if (m) {
+			const user = int(m[2]);
+			const nice = int(m[3]);
+			const sys = int(m[4]);
+			const idle = int(m[5]);
+			const iowait = int(m[6]);
+			const irq = int(m[7]);
+			const softirq = int(m[8]);
+			const total = user + nice + sys + idle + iowait + irq + softirq;
+			out[m[1]] = { user: user + nice, sys: sys + irq + softirq, idle, iowait, total };
+		}
+	}
+	return out;
+}
+
+function get_cpu_usage() {
+	const cache_file = '/tmp/.pa200_cpu_prev.json';
+	const now = time();
+	let prev = null;
+	if (access(cache_file)) {
+		try {
+			const c = json(readfile(cache_file) ?? '{}');
+			if (c && c.ts && (now - int(c.ts)) <= 30 && (now - int(c.ts)) >= 1 && c.stat)
+				prev = c.stat;
+		} catch (e) {}
+	}
+	let cur = parse_proc_stat_cpu();
+	if (!prev) {
+		prev = cur;
+		sleep(150);
+		cur = parse_proc_stat_cpu();
+	}
+	writefile(cache_file, sprintf('%J', { ts: now, stat: cur }));
+
+	const calc = (p, c) => {
+		if (!p || !c) return { pct: 0, user_pct: 0, sys_pct: 0, iowait_pct: 0 };
+		const dt = (c.total - p.total);
+		if (dt <= 0) return { pct: 0, user_pct: 0, sys_pct: 0, iowait_pct: 0 };
+		const didle = (c.idle - p.idle) + (c.iowait - p.iowait);
+		const busy = dt - didle;
+		const pct = max(0, min(100, (busy * 100.0) / dt));
+		const user_pct = max(0, min(100, ((c.user - p.user) * 100.0) / dt));
+		const sys_pct = max(0, min(100, ((c.sys - p.sys) * 100.0) / dt));
+		const iowait_pct = max(0, min(100, ((c.iowait - p.iowait) * 100.0) / dt));
+		return {
+			pct: int(pct * 10 + 0.5) / 10.0,
+			user_pct: int(user_pct * 10 + 0.5) / 10.0,
+			sys_pct: int(sys_pct * 10 + 0.5) / 10.0,
+			iowait_pct: int(iowait_pct * 10 + 0.5) / 10.0
+		};
+	};
+
+	const agg = calc(prev.cpu, cur.cpu);
+	const cores = [];
+	for (let i = 0; i < 16; i++) {
+		const k = `cpu${i}`;
+		if (!cur[k]) break;
+		const r = calc(prev[k], cur[k]);
+		push(cores, { id: i, pct: r.pct });
+	}
+	return {
+		total_pct: agg.pct,
+		user_pct: agg.user_pct,
+		sys_pct: agg.sys_pct,
+		iowait_pct: agg.iowait_pct,
+		cores
+	};
+}
+
 const methods = {
 	getHardwareStatus: {
 		call: function() {
@@ -208,6 +282,7 @@ const methods = {
 			const uci = cursor();
 			uci.load('pa200_fan');
 			const fan_cfg = uci.get_all('pa200_fan', 'main') ?? {};
+			const cpu = get_cpu_usage();
 
 			// Uptime & load
 			const up_raw = read_str('/proc/uptime') ?? '0 0';
@@ -295,6 +370,7 @@ const methods = {
 					root_avail_kb: avail_kb,
 					wifi_phy0: wifi_dev
 				},
+				cpu,
 				memory: {
 					total_kb: mem.MemTotal ?? 0,
 					avail_kb: mem.MemAvailable ?? 0,
@@ -1450,7 +1526,8 @@ const methods = {
 			ram: '512M',
 			cpus: '0-1',
 			autostart: 0,
-			start_now: 1
+			start_now: 1,
+			data_dir: ''
 		},
 		call: function(req) {
 			const a = req.args ?? {};
@@ -1466,6 +1543,7 @@ const methods = {
 			const cpus = trim(a.cpus ?? '0-1') || '0-1';
 			const autostart = int(a.autostart ?? 0) ? '1' : '0';
 			const start_now = int(a.start_now ?? 1) ? '1' : '0';
+			const data_dir = trim(a.data_dir ?? '');
 
 			if (!match(name, /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,31}$/))
 				return { ok: false, error: 'Invalid container name (use letters, digits, -, _, .)' };
@@ -1491,6 +1569,8 @@ const methods = {
 				return { ok: false, error: 'RAM limit must look like 512M, 1024M, or 2G' };
 			if (!match(cpus, /^(0|1|0-1|0,1)$/))
 				return { ok: false, error: 'CPUs must be 0, 1, or 0-1' };
+			if (length(data_dir) && (!match(data_dir, /^\/(srv|mnt)\/[A-Za-z0-9_.\/-]+$/) || index(data_dir, '..') >= 0))
+				return { ok: false, error: 'Persistent data directory must be under /srv/... or /mnt/... without ".."' };
 
 			const lock_pid = read_int('/tmp/pa200-lxc-provision.lock');
 			if (lock_pid != null && access(`/proc/${lock_pid}`))
@@ -1501,6 +1581,8 @@ const methods = {
 				cmd += ` --dns ${shellquote(dns)}`;
 			if (length(url))
 				cmd += ` --url ${shellquote(url)}`;
+			if (length(data_dir))
+				cmd += ` --data-dir ${shellquote(data_dir)}`;
 
 			writefile('/tmp/pa200-lxc-provision.log', `Starting provisioning of '${name}' (${distro})...\n`);
 			writefile('/tmp/pa200-lxc-provision.state', `running:${name}:${distro}\n`);
@@ -1729,7 +1811,8 @@ const methods = {
 			dns: '1.1.1.1',
 			ram: '512M',
 			cpus: '0-1',
-			autostart: 0
+			autostart: 0,
+			data_dir: ''
 		},
 		call: function(req) {
 			const a = req.args ?? {};
@@ -1742,6 +1825,7 @@ const methods = {
 			const ram = trim(a.ram ?? '512M') || '512M';
 			const cpus = trim(a.cpus ?? '0-1') || '0-1';
 			const autostart = int(a.autostart ?? 0) ? '1' : '0';
+			const data_dir = trim(a.data_dir ?? '');
 
 			if (!match(app_id, /^[a-z0-9][a-z0-9_-]{0,31}$/))
 				return { ok: false, error: 'Invalid app ID' };
@@ -1761,6 +1845,8 @@ const methods = {
 				return { ok: false, error: 'RAM limit must look like 256M, 512M, 1024M, or 2G' };
 			if (!match(cpus, /^(0|1|0-1|0,1)$/))
 				return { ok: false, error: 'CPUs must be 0, 1, or 0-1' };
+			if (length(data_dir) && (!match(data_dir, /^\/(srv|mnt)\/[A-Za-z0-9_.\/-]+$/) || index(data_dir, '..') >= 0))
+				return { ok: false, error: 'Persistent data directory must be under /srv/... or /mnt/... without ".."' };
 
 			const lock_pid = read_int('/tmp/pa200-lxc-provision.lock');
 			if (lock_pid != null && access(`/proc/${lock_pid}`))
@@ -1769,6 +1855,8 @@ const methods = {
 			let cmd = `/usr/sbin/pa200-app-deploy install ${shellquote(app_id)} --name ${shellquote(name)} --bridge ${shellquote(bridge)} --ip ${shellquote(ip)} --gw ${shellquote(gw)} --ram ${shellquote(ram)} --cpus ${shellquote(cpus)} --autostart ${autostart}`;
 			if (length(dns))
 				cmd += ` --dns ${shellquote(dns)}`;
+			if (length(data_dir))
+				cmd += ` --data-dir ${shellquote(data_dir)}`;
 
 			writefile('/tmp/pa200-lxc-provision.log', `Starting App Store deploy of '${app_id}' into container '${name}'...\n`);
 			writefile('/tmp/pa200-lxc-provision.state', `running:${name}:${app_id}\n`);
@@ -1854,6 +1942,318 @@ const methods = {
 			if (index(out, 'OTA_CONFIG_OK:') >= 0)
 				return { ok: true, message: out };
 			return { ok: false, error: out || 'Failed to configure OTA schedule' };
+		}
+	},
+
+	getProcessStats: {
+		call: function() {
+			const meminfo = read_str('/proc/meminfo') ?? '';
+			let mem_total_kb = 1;
+			for (let line in split(meminfo, '\n')) {
+				let m = match(line, /^MemTotal:\s+([0-9]+)\s+kB/);
+				if (m) { mem_total_kb = max(1, int(m[1])); break; }
+			}
+
+			// Map UID -> username from /etc/passwd
+			const uid_map = {};
+			for (let line in split(read_str('/etc/passwd') ?? '', '\n')) {
+				let parts = split(line, ':');
+				if (length(parts) >= 3) uid_map[parts[2]] = parts[0];
+			}
+
+			const read_cpu_total = () => {
+				const l = split(read_str('/proc/stat') ?? '', '\n')[0] ?? '';
+				const m = match(l, /^cpu\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)\s+([0-9]+)/);
+				if (!m) return 0;
+				return int(m[1]) + int(m[2]) + int(m[3]) + int(m[4]) + int(m[5]) + int(m[6]) + int(m[7]);
+			};
+
+			const read_proc_jiffies = () => {
+				const map = {};
+				for (let entry in (lsdir('/proc') ?? [])) {
+					if (!match(entry, /^[0-9]+$/)) continue;
+					const st = read_str(`/proc/${entry}/stat`);
+					if (!st) continue;
+					const rp = rindex(st, ')');
+					if (rp < 0) continue;
+					const fields = split(trim(substr(st, rp + 2)), /\s+/);
+					if (length(fields) >= 13) {
+						map[entry] = {
+							state: fields[0],
+							ppid: fields[1],
+							jiffies: int(fields[11]) + int(fields[12])
+						};
+					}
+				}
+				return map;
+			};
+
+			const t1 = read_cpu_total();
+			const s1 = read_proc_jiffies();
+			sleep(200);
+			const t2 = read_cpu_total();
+			const s2 = read_proc_jiffies();
+			const dt_cpu = max(1, t2 - t1);
+
+			// Count online cores so %CPU is normalized to total system capacity (0..100%)
+			const result = [];
+			for (let pid in keys(s2)) {
+				const cur = s2[pid];
+				const prev = s1[pid];
+				const dj = prev ? max(0, cur.jiffies - prev.jiffies) : 0;
+				const cpu_pct = min(100.0, (dj * 100.0) / dt_cpu);
+
+				let rss_kb = 0;
+				let vsz_kb = 0;
+				let uid = '0';
+				let comm = '';
+				const status_raw = read_str(`/proc/${pid}/status`) ?? '';
+				for (let line in split(status_raw, '\n')) {
+					let m;
+					if ((m = match(line, /^Name:\s+(.+)$/))) comm = trim(m[1]);
+					else if ((m = match(line, /^Uid:\s+([0-9]+)/))) uid = m[1];
+					else if ((m = match(line, /^VmRSS:\s+([0-9]+)\s+kB/))) rss_kb = int(m[1]);
+					else if ((m = match(line, /^VmSize:\s+([0-9]+)\s+kB/))) vsz_kb = int(m[1]);
+				}
+
+				const cmdraw = readfile(`/proc/${pid}/cmdline`) ?? '';
+				let cmd = trim(replace(cmdraw, /\x00+/g, ' '));
+				if (!length(cmd)) cmd = `[${comm || pid}]`;
+
+				const mem_pct = min(100.0, (rss_kb * 100.0) / mem_total_kb);
+				push(result, {
+					PID: pid,
+					PPID: cur.ppid,
+					USER: uid_map[uid] ?? uid,
+					STAT: cur.state,
+					VSZ: `${vsz_kb}`,
+					RSS_KB: rss_kb,
+					CPU_NUM: int(cpu_pct * 10 + 0.5) / 10.0,
+					MEM_NUM: int(mem_pct * 100 + 0.5) / 100.0,
+					'%CPU': sprintf('%.1f%%', cpu_pct),
+					'%MEM': sprintf('%.2f%%', mem_pct),
+					COMMAND: cmd
+				});
+			}
+
+			return { mem_total_kb, result };
+		}
+	},
+
+	getTailscaleStatus: {
+		call: function() {
+			const installed = access('/usr/sbin/tailscale', 'x') || access('/usr/bin/tailscale', 'x');
+			const running = length(trim(run_cmd('pidof tailscaled 2>/dev/null'))) > 0;
+			const enabled = (run_cmd('/etc/init.d/tailscale enabled >/dev/null 2>&1 && echo 1 || echo 0') == '1\n');
+
+			let status = {};
+			if (installed && running) {
+				const raw = run_cmd('tailscale status --json 2>/dev/null');
+				if (length(raw)) {
+					try { status = json(raw) ?? {}; } catch (e) {}
+				}
+			}
+
+			const self_node = status.Self ?? {};
+			const peers = [];
+			if (type(status.Peer) == 'object') {
+				for (let k in keys(status.Peer)) {
+					const p = status.Peer[k];
+					if (!p) continue;
+					push(peers, {
+						hostname: p.HostName ?? '',
+						dns_name: p.DNSName ?? '',
+						os: p.OS ?? '',
+						ips: p.TailscaleIPs ?? [],
+						online: !!p.Online,
+						exit_node: !!p.ExitNode,
+						exit_node_option: !!p.ExitNodeOption,
+						relay: p.Relay ?? '',
+						cur_addr: p.CurAddr ?? '',
+						rx_bytes: int(p.RxBytes ?? 0),
+						tx_bytes: int(p.TxBytes ?? 0)
+					});
+				}
+			}
+
+			const u = cursor();
+			u.load('pa200_tailscale');
+			const cfg = u.get_all('pa200_tailscale', 'main') ?? {};
+			const login_log = readfile('/tmp/pa200-tailscale-up.log') ?? '';
+			let auth_url = status.AuthURL ?? '';
+			if (!length(auth_url) && length(login_log)) {
+				const m = match(login_log, /(https:\/\/login\.tailscale\.com\/[^\s]+)/);
+				if (m) auth_url = m[1];
+			}
+
+			return {
+				installed,
+				running,
+				enabled,
+				version: installed ? trim(run_cmd('tailscale version 2>/dev/null | head -n 1')) : '',
+				backend_state: status.BackendState ?? (running ? 'Unknown' : 'Stopped'),
+				auth_url,
+				magic_dns_suffix: status.MagicDNSSuffix ?? '',
+				self: {
+					hostname: self_node.HostName ?? '',
+					dns_name: self_node.DNSName ?? '',
+					ips: self_node.TailscaleIPs ?? [],
+					online: !!self_node.Online
+				},
+				peers,
+				config: {
+					hostname: cfg.hostname ?? '',
+					accept_routes: int(cfg.accept_routes ?? 0),
+					accept_dns: int(cfg.accept_dns ?? 1),
+					advertise_exit_node: int(cfg.advertise_exit_node ?? 0),
+					exit_node: cfg.exit_node ?? '',
+					advertise_routes: cfg.advertise_routes ?? '',
+					ssh: int(cfg.ssh ?? 0)
+				},
+				up_log: substr(login_log, -4096)
+			};
+		}
+	},
+
+	tailscaleAction: {
+		args: { action: 'status', authkey: '' },
+		call: function(req) {
+			const act = req.args?.action ?? '';
+			const authkey = trim(req.args?.authkey ?? '');
+			if (!access('/usr/sbin/tailscale', 'x') && !access('/usr/bin/tailscale', 'x'))
+				return { ok: false, error: 'Tailscale package is not installed on this device.' };
+
+			if (act == 'start' || act == 'stop' || act == 'restart' || act == 'enable' || act == 'disable') {
+				const out = trim(run_cmd(`/etc/init.d/tailscale ${act} 2>&1`));
+				return { ok: true, output: out };
+			}
+			if (act == 'down') {
+				const out = trim(run_cmd('tailscale down 2>&1'));
+				return { ok: true, output: out };
+			}
+			if (act == 'logout') {
+				const out = trim(run_cmd('tailscale logout 2>&1'));
+				writefile('/tmp/pa200-tailscale-up.log', '');
+				return { ok: true, output: out };
+			}
+			if (act == 'up') {
+				if (length(run_cmd('pidof tailscaled 2>/dev/null')) == 0) {
+					run_cmd('/etc/init.d/tailscale enable >/dev/null 2>&1; /etc/init.d/tailscale start >/dev/null 2>&1');
+					sleep(1500);
+				}
+				const u = cursor();
+				u.load('pa200_tailscale');
+				const cfg = u.get_all('pa200_tailscale', 'main') ?? {};
+				let cmd = 'tailscale up --reset';
+				if (length(cfg.hostname ?? '') && match(cfg.hostname, /^[a-zA-Z0-9._-]{1,63}$/))
+					cmd += ` --hostname=${cfg.hostname}`;
+				if (int(cfg.accept_routes ?? 0)) cmd += ' --accept-routes';
+				cmd += int(cfg.accept_dns ?? 1) ? ' --accept-dns=true' : ' --accept-dns=false';
+				if (int(cfg.advertise_exit_node ?? 0)) cmd += ' --advertise-exit-node';
+				if (length(cfg.exit_node ?? '') && match(cfg.exit_node, /^[a-zA-Z0-9._:-]{1,64}$/))
+					cmd += ` --exit-node=${cfg.exit_node}`;
+				if (length(cfg.advertise_routes ?? '') && match(cfg.advertise_routes, /^[0-9a-fA-F.:\/,]+$/))
+					cmd += ` --advertise-routes=${cfg.advertise_routes}`;
+				if (int(cfg.ssh ?? 0)) cmd += ' --ssh';
+				if (length(authkey)) {
+					if (!match(authkey, /^[a-zA-Z0-9_-]{8,160}$/))
+						return { ok: false, error: 'Invalid Tailscale Auth Key format.' };
+					cmd += ` --auth-key=${authkey}`;
+				}
+				writefile('/tmp/pa200-tailscale-up.log', 'Starting tailscale up...\n');
+				run_cmd(`( ${cmd} --timeout=30s ) > /tmp/pa200-tailscale-up.log 2>&1 &`);
+				sleep(2500);
+				const log_txt = readfile('/tmp/pa200-tailscale-up.log') ?? '';
+				let auth_url = '';
+				const m = match(log_txt, /(https:\/\/login\.tailscale\.com\/[^\s]+)/);
+				if (m) auth_url = m[1];
+				return { ok: true, auth_url, output: log_txt };
+			}
+			return { ok: false, error: `Unknown Tailscale action: ${act}` };
+		}
+	},
+
+	saveTailscaleConfig: {
+		args: { hostname: '', accept_routes: 0, accept_dns: 1, advertise_exit_node: 0, exit_node: '', advertise_routes: '', ssh: 0 },
+		call: function(req) {
+			const a = req.args ?? {};
+			const hn = trim(a.hostname ?? '');
+			const en = trim(a.exit_node ?? '');
+			const ar = trim(a.advertise_routes ?? '');
+			if (length(hn) && !match(hn, /^[a-zA-Z0-9._-]{1,63}$/))
+				return { ok: false, error: 'Invalid hostname' };
+			if (length(en) && !match(en, /^[a-zA-Z0-9._:-]{1,64}$/))
+				return { ok: false, error: 'Invalid exit node' };
+			if (length(ar) && !match(ar, /^[0-9a-fA-F.:\/,]+$/))
+				return { ok: false, error: 'Invalid advertise routes (expected comma-separated CIDRs)' };
+
+			const ac_r = int(a.accept_routes ?? 0) ? '1' : '0';
+			const ac_d = int(a.accept_dns ?? 1) ? '1' : '0';
+			const ad_e = int(a.advertise_exit_node ?? 0) ? '1' : '0';
+			const ssh_f = int(a.ssh ?? 0) ? '1' : '0';
+
+			run_cmd(`touch /etc/config/pa200_tailscale; uci -q set pa200_tailscale.main=tailscale; uci -q set pa200_tailscale.main.hostname='${hn}'; uci -q set pa200_tailscale.main.accept_routes='${ac_r}'; uci -q set pa200_tailscale.main.accept_dns='${ac_d}'; uci -q set pa200_tailscale.main.advertise_exit_node='${ad_e}'; uci -q set pa200_tailscale.main.exit_node='${en}'; uci -q set pa200_tailscale.main.advertise_routes='${ar}'; uci -q set pa200_tailscale.main.ssh='${ssh_f}'; uci -q commit pa200_tailscale`);
+			return { ok: true };
+		}
+	},
+
+	getRrdStatsStatus: {
+		call: function() {
+			const u = cursor();
+			u.load('luci_statistics');
+			const rrd = u.get_all('luci_statistics', 'collectd_rrdtool') ?? {};
+			const col = u.get_all('luci_statistics', 'collectd') ?? {};
+			const data_dir = rrd.DataDir ?? '/tmp/rrd';
+			const du_kb = int(trim(run_cmd(`du -sk '${data_dir}' 2>/dev/null | awk '{print $1}'`) || '0'));
+			const file_cnt = int(trim(run_cmd(`find '${data_dir}' -name '*.rrd' 2>/dev/null | wc -l`) || '0'));
+			return {
+				data_dir,
+				size_kb: du_kb,
+				size_mb: int((du_kb / 1024.0) * 100 + 0.5) / 100.0,
+				file_count: file_cnt,
+				interval: int(col.Interval ?? 15),
+				rra_rows: int(rrd.RRARows ?? 288),
+				timespans: rrd.RRATimespans ?? '5min 15min 30min 1hour 2hour 1day 1week 1month 1year',
+				retention_value: int(rrd.pa200_retention_value ?? 1),
+				retention_unit: rrd.pa200_retention_unit ?? 'year',
+				max_size_mb: int(rrd.pa200_max_size_mb ?? 50)
+			};
+		}
+	},
+
+	saveRrdRetention: {
+		args: { retention_value: 1, retention_unit: 'year', max_size_mb: 50, interval: 15 },
+		call: function(req) {
+			const a = req.args ?? {};
+			let rval = int(a.retention_value ?? 1);
+			if (rval < 1) rval = 1;
+			if (rval > 3650) rval = 3650;
+			const unit = a.retention_unit ?? 'year';
+			const valid_units = { day: 1, week: 1, month: 1, year: 1 };
+			if (!valid_units[unit])
+				return { ok: false, error: 'Invalid retention unit (use day, week, month, or year)' };
+			let max_mb = int(a.max_size_mb ?? 50);
+			if (max_mb < 0) max_mb = 0;
+			let interval = int(a.interval ?? 15);
+			if (interval < 5) interval = 5;
+			if (interval > 300) interval = 300;
+
+			// Build ordered timespans up to configured retention cap
+			const unit_days = { day: 1, week: 7, month: 30, year: 365 };
+			const max_days = rval * unit_days[unit];
+			const spans = ['5min', '15min', '30min', '1hour', '2hour'];
+			if (max_days >= 1) push(spans, '1day');
+			if (max_days >= 7) push(spans, '1week');
+			if (max_days >= 30) push(spans, '1month');
+			const custom_span = `${rval}${unit}`;
+			if (index(spans, custom_span) < 0) push(spans, custom_span);
+
+			const span_str = join(' ', spans);
+			run_cmd(`uci -q set luci_statistics.collectd.Interval='${interval}'; uci -q set luci_statistics.collectd_rrdtool.RRATimespans='${span_str}'; uci -q set luci_statistics.collectd_rrdtool.pa200_retention_value='${rval}'; uci -q set luci_statistics.collectd_rrdtool.pa200_retention_unit='${unit}'; uci -q set luci_statistics.collectd_rrdtool.pa200_max_size_mb='${max_mb}'; uci -q commit luci_statistics`);
+			if (access('/usr/sbin/pa200-rrd-enforce', 'x'))
+				run_cmd('/usr/sbin/pa200-rrd-enforce >/dev/null 2>&1 || true');
+			run_cmd('/etc/init.d/luci_statistics restart >/dev/null 2>&1 || /etc/init.d/collectd restart >/dev/null 2>&1 || true');
+			return { ok: true, timespans: span_str, max_size_mb: max_mb, interval };
 		}
 	}
 };

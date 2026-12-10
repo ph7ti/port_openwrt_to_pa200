@@ -1,0 +1,41 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 RRD Statistics Database Size & Retention Enforcer (v5.3.0)
+set -eu
+
+DATA_DIR="$(uci -q get luci_statistics.collectd_rrdtool.DataDir 2>/dev/null || echo '/tmp/rrd')"
+MAX_MB="$(uci -q get luci_statistics.collectd_rrdtool.pa200_max_size_mb 2>/dev/null || echo '50')"
+
+case "$MAX_MB" in
+	''|*[!0-9]*) exit 0 ;;
+esac
+[ "$MAX_MB" -gt 0 ] || exit 0
+[ -d "$DATA_DIR" ] || exit 0
+
+MAX_KB=$((MAX_MB * 1024))
+WARN_KB=$((MAX_KB * 90 / 100))
+TARGET_KB=$((MAX_KB * 80 / 100))
+
+CUR_KB="$(du -sk "$DATA_DIR" 2>/dev/null | awk '{print $1}')"
+CUR_KB="${CUR_KB:-0}"
+
+if [ "$CUR_KB" -lt "$WARN_KB" ]; then
+	exit 0
+fi
+
+logger -t pa200-rrd "RRD database ${DATA_DIR} at ${CUR_KB}KB (limit ${MAX_KB}KB); pruning oldest *.rrd files..."
+
+# Remove oldest modified .rrd files first until under target threshold
+find "$DATA_DIR" -type f -name '*.rrd' -exec ls -1tr {} + 2>/dev/null | while IFS= read -r f; do
+	[ -f "$f" ] || continue
+	rm -f "$f"
+	CUR_KB="$(du -sk "$DATA_DIR" 2>/dev/null | awk '{print $1}')"
+	CUR_KB="${CUR_KB:-0}"
+	[ "$CUR_KB" -le "$TARGET_KB" ] && break
+done
+
+# Clean up empty plugin directories left behind
+find "$DATA_DIR" -mindepth 1 -type d -empty -delete 2>/dev/null || true
+
+FINAL_KB="$(du -sk "$DATA_DIR" 2>/dev/null | awk '{print $1}')"
+logger -t pa200-rrd "RRD prune complete: ${FINAL_KB:-0}KB / ${MAX_KB}KB"

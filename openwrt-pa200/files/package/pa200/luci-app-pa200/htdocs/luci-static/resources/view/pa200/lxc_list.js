@@ -86,7 +86,8 @@ function openConfigModal(name, onSaved) {
 }
 
 function getContainerTtyUrl(name) {
-	const proto = window.location.protocol === 'https:' ? 'https:' : 'http:';
+	// ttyd uses TLS (/etc/uhttpd.crt) on port 7681 to prevent Mixed Active Content blocks under HTTPS LuCI
+	const proto = 'https:';
 	const host = window.location.hostname || '192.168.1.1';
 	return proto + '//' + host + ':7681/?arg=' + encodeURIComponent(name);
 }

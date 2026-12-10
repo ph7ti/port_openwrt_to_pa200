@@ -22,6 +22,7 @@ RAM_LIMIT="512M"
 CPUS="0-1"
 AUTOSTART="0"
 START_NOW="1"
+DATA_DIR=""
 
 PREFETCH_OPENWRT="0"
 
@@ -44,6 +45,7 @@ Options:
   --cpus <0-1|0|1>      CPU affinity (default: 0-1)
   --autostart <0|1>     Auto-start on boot via lxc-auto (default: 0)
   --start-now <0|1>     Start container immediately after provisioning (default: 1)
+  --data-dir <path>     Optional persistent host directory bind-mounted at /data inside container (e.g. /srv/lxc-data/<name>)
 EOF
 }
 
@@ -62,6 +64,7 @@ while [ $# -gt 0 ]; do
 		--cpus) shift; CPUS="${1:-}" ;;
 		--autostart) shift; AUTOSTART="${1:-0}" ;;
 		--start-now) shift; START_NOW="${1:-1}" ;;
+		--data-dir) shift; DATA_DIR="${1:-}" ;;
 		-h|--help) usage; exit 0 ;;
 		*) echo "Unknown option: $1"; exit 1 ;;
 	esac
@@ -505,15 +508,42 @@ lxc.pty.max = 1024
 lxc.console.path = none
 EOF
 
-# Ensure ttyd is automatically configured for 1-click per-container attach (?arg=<name>)
+if [ -n "$DATA_DIR" ]; then
+	case "$DATA_DIR" in
+		/srv/*|/mnt/*)
+			case "$DATA_DIR" in
+				*..*) log "WARN: Ignoring unsafe --data-dir containing '..': $DATA_DIR" ;;
+				*)
+					mkdir -p "$DATA_DIR" "$ROOTFS/data"
+					cat >> "$LXC_PATH/$NAME/config" <<DATAEOF
+
+# Persistent Host Data Directory (survives container destroy/reprovision)
+lxc.mount.entry = ${DATA_DIR} data none bind,create=dir 0 0
+DATAEOF
+					log "Mounted persistent host directory ${DATA_DIR} -> /data inside container."
+					;;
+			esac
+			;;
+		*)
+			log "WARN: Ignoring --data-dir outside /srv or /mnt: $DATA_DIR"
+			;;
+	esac
+fi
+
+# Ensure ttyd is automatically configured for 1-click per-container attach (?arg=<name>) with TLS if available
 if [ -x /usr/sbin/pa200-lxc-console ] && [ -f /etc/config/ttyd ]; then
 	CUR_CMD="$(uci -q get ttyd.@ttyd[0].command || true)"
 	CUR_ARG="$(uci -q get ttyd.@ttyd[0].url_arg || true)"
 	if [ "$CUR_CMD" != "/usr/sbin/pa200-lxc-console" ] || [ "$CUR_ARG" != "1" ]; then
 		log "Configuring Web Terminal (ttyd) for automatic container console attach..."
-		uci -q set ttyd.@ttyd[0].interface='@lan'
+		uci -q delete ttyd.@ttyd[0].interface 2>/dev/null || true
 		uci -q set ttyd.@ttyd[0].url_arg='1'
 		uci -q set ttyd.@ttyd[0].command='/usr/sbin/pa200-lxc-console'
+		if [ -f /etc/uhttpd.crt ] && [ -f /etc/uhttpd.key ]; then
+			uci -q set ttyd.@ttyd[0].ssl='1'
+			uci -q set ttyd.@ttyd[0].ssl_cert='/etc/uhttpd.crt'
+			uci -q set ttyd.@ttyd[0].ssl_key='/etc/uhttpd.key'
+		fi
 		uci -q commit ttyd
 		[ -x /etc/init.d/ttyd ] && /etc/init.d/ttyd restart >/dev/null 2>&1 || true
 	fi

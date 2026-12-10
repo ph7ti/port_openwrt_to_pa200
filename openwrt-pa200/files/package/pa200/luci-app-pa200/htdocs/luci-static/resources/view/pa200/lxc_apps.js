@@ -20,7 +20,7 @@ const callSyncLxcApps = rpc.declare({
 const callDeployLxcApp = rpc.declare({
 	object: 'luci.pa200',
 	method: 'deployLxcApp',
-	params: ['app_id', 'name', 'bridge', 'ip', 'gw', 'dns', 'ram', 'cpus', 'autostart'],
+	params: ['app_id', 'name', 'bridge', 'ip', 'gw', 'dns', 'ram', 'cpus', 'autostart', 'data_dir'],
 	expect: {}
 });
 
@@ -109,6 +109,12 @@ return view.extend({
 			cpuSel.value = app.default_cpus || '0-1';
 
 			const autoChk = E('input', { 'type': 'checkbox', 'checked': 'checked' });
+			const dataDirIn = E('input', {
+				'type': 'text',
+				'class': 'cbi-input-text',
+				'style': 'width:100%;',
+				'placeholder': '/srv/lxc-data/' + (app.default_name || app.id) + ' (' + _('optional') + ')'
+			});
 
 			function mrow(lbl, ctrl, hint) {
 				return E('tr', { 'class': 'tr' }, [
@@ -135,6 +141,8 @@ return view.extend({
 					mrow(_('DNS Server(s)'), dnsIn, _('Separate from Gateway (comma or space separated)')),
 					mrow(_('Memory Limit'), ramSel, _('Recommended: ') + (app.default_ram || '512M')),
 					mrow(_('CPU Affinity'), cpuSel),
+					mrow(_('Disk Storage'), E('span', { 'class': 'pa200-kpi-sub' }, _('Shared /srv/lxc SSD space (no fixed per-container disk quota; uses available free disk).'))),
+					mrow(_('Persistent Data Dir (Host → /data)'), dataDirIn, _('Optional host path under /srv/... or /mnt/... mounted at /data. Persists even if container is destroyed/reprovisioned.')),
 					mrow(_('Autostart'), E('label', {}, [autoChk, ' ', _('Start automatically when PA-200 boots')]))
 				]),
 				E('div', { 'class': 'right', 'style': 'margin-top:0.85rem;' }, [
@@ -153,7 +161,8 @@ return view.extend({
 								dnsIn.value.trim(),
 								ramSel.value,
 								cpuSel.value,
-								autoChk.checked ? 1 : 0
+								autoChk.checked ? 1 : 0,
+								dataDirIn.value.trim()
 							).then(function (res) {
 								ui.hideModal();
 								if (res && res.ok) {

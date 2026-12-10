@@ -17,6 +17,9 @@
 					"lxcGetConfig",
 					"getSwapfileStatus",
 					"getOtaStatus",
+					"getProcessStats",
+					"getTailscaleStatus",
+					"getRrdStatsStatus",
 					"runArpScan"
 				],
 				"mwan3": [
@@ -28,6 +31,9 @@
 				"pa200_lb",
 				"pa200_usb",
 				"pa200_ota",
+				"pa200_tailscale",
+				"luci_statistics",
+				"ttyd",
 				"mwan3",
 				"network",
 				"firewall",
@@ -59,14 +65,19 @@
 					"configureSwapfile",
 					"checkOtaUpdate",
 					"runOtaUpgrade",
-					"saveOtaConfig"
+					"saveOtaConfig",
+					"tailscaleAction",
+					"saveTailscaleConfig",
+					"saveRrdRetention"
 				]
 			},
 			"uci": [
 				"pa200_fan",
 				"pa200_lb",
 				"pa200_usb",
-				"pa200_ota"
+				"pa200_ota",
+				"pa200_tailscale",
+				"luci_statistics"
 			]
 		}
 	}

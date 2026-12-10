@@ -48,6 +48,7 @@ Install Options:
   --ram <size>          Memory limit (default from catalog, e.g. 512M)
   --cpus <0-1|0|1>      CPU affinity (default from catalog, e.g. 0-1)
   --autostart <0|1>     Auto-start on PA-200 boot (default: 0)
+  --data-dir <path>     Optional persistent host directory mounted at /data (e.g. /srv/lxc-data/<name>)
 EOF
 }
 
@@ -127,6 +128,7 @@ case "$CMD" in
 		RAM_LIMIT=""
 		CPUS=""
 		AUTOSTART="0"
+		DATA_DIR=""
 
 		while [ $# -gt 0 ]; do
 			case "$1" in
@@ -138,6 +140,7 @@ case "$CMD" in
 				--ram) shift; RAM_LIMIT="${1:-}" ;;
 				--cpus) shift; CPUS="${1:-}" ;;
 				--autostart) shift; AUTOSTART="${1:-0}" ;;
+				--data-dir) shift; DATA_DIR="${1:-}" ;;
 				*) echo "ERROR: Unknown option: $1"; exit 1 ;;
 			esac
 			shift
@@ -246,6 +249,7 @@ case "$CMD" in
 			--ram "$RAM_LIMIT" \
 			--cpus "$CPUS" \
 			--autostart "$AUTOSTART" \
+			${DATA_DIR:+--data-dir "$DATA_DIR"} \
 			--start-now 0
 
 		# Step 2: Optional /dev/net/tun pass-through for VPN containers (e.g. Tailscale)
@@ -306,6 +310,7 @@ TUNEOF
 			PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
 			HOME="/root" \
 			TERM="xterm" \
+			${DATA_DIR:+PA200_DATA_DIR="/data"} \
 			/bin/sh /root/.pa200-app-install.sh
 		rm -f "$LXC_PATH/$NAME/rootfs/root/.pa200-app-install.sh"
 

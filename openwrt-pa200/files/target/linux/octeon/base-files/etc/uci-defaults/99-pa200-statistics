@@ -1,0 +1,26 @@
+#!/bin/sh
+# Configure PA-200 default short statistics timespans & RRD retention enforcer (v5.3.0)
+
+if uci -q get luci_statistics.collectd_rrdtool >/dev/null 2>&1; then
+	CUR_SPANS="$(uci -q get luci_statistics.collectd_rrdtool.RRATimespans 2>/dev/null || true)"
+	case "$CUR_SPANS" in
+		*5min*) ;;
+		*)
+			uci -q set luci_statistics.collectd.Interval='15'
+			uci -q set luci_statistics.rrdtool.default_timespan='1hour'
+			uci -q set luci_statistics.collectd_rrdtool.RRATimespans='5min 15min 30min 1hour 2hour 1day 1week 1month 1year'
+			uci -q set luci_statistics.collectd_rrdtool.pa200_retention_value='1'
+			uci -q set luci_statistics.collectd_rrdtool.pa200_retention_unit='year'
+			uci -q set luci_statistics.collectd_rrdtool.pa200_max_size_mb='50'
+			uci -q commit luci_statistics
+			;;
+	esac
+fi
+
+mkdir -p /etc/crontabs
+if ! grep -q "pa200-rrd-enforce" /etc/crontabs/root 2>/dev/null; then
+	echo "15 * * * * /usr/sbin/pa200-rrd-enforce >/dev/null 2>&1" >> /etc/crontabs/root
+	/etc/init.d/cron reload 2>/dev/null || true
+fi
+
+exit 0

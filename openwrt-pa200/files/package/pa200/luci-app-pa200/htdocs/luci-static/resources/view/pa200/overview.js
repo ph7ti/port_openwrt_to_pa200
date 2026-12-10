@@ -126,6 +126,7 @@ function buildBezel(hw) {
 
 function buildTopCards(hw, svcData) {
 	const sys = hw.system || {};
+	const cpu = hw.cpu || {};
 	const mem = hw.memory || {};
 	const therm = hw.thermals || {};
 	const thresh = therm.thresholds || {};
@@ -133,6 +134,13 @@ function buildTopCards(hw, svcData) {
 	const fan2 = fans.fan2 || {};
 	const fan1 = fans.fan1 || {};
 	const ct = (svcData && svcData.conntrack) || { count: 0, max: 0 };
+
+	const cpuPct = Math.min(100, Math.max(0, Number(cpu.total_pct || 0)));
+	const cpuPctStr = cpuPct.toFixed(1) + '%';
+	const cpuBarCls = cpuPct >= 90 ? 'crit' : (cpuPct >= 70 ? 'warn' : 'info');
+	const cpuCoreStr = (cpu.cores && cpu.cores.length)
+		? cpu.cores.map(function (c) { return 'C' + c.id + ': ' + Number(c.pct || 0).toFixed(0) + '%'; }).join(' · ')
+		: ('Cores ' + (sys.cpu_online || '0-1'));
 
 	const memUsedKb = Math.max(0, (mem.total_kb || 0) - (mem.avail_kb || 0));
 	const memPct = mem.total_kb ? Math.min(100, Math.round((memUsedKb / mem.total_kb) * 100)) : 0;
@@ -167,6 +175,21 @@ function buildTopCards(hw, svcData) {
 				E('br'),
 				_('Wi-Fi: ') + (sys.wifi_phy0 ? ('phy0 (' + sys.wifi_phy0 + ')') : _('none'))
 			])
+		]),
+
+		// CPU Utilization (%)
+		E('div', { 'class': 'pa200-card' }, [
+			E('div', { 'class': 'pa200-card-title' }, [
+				E('span', {}, _('CPU Usage')),
+				badge(cpuCoreStr, cpuPct >= 90 ? 'crit' : (cpuPct >= 70 ? 'warn' : 'ok'))
+			]),
+			E('div', { 'class': 'pa200-kpi-val' }, cpuPctStr),
+			E('div', { 'class': 'pa200-kpi-sub' },
+				_('User ') + Number(cpu.user_pct || 0).toFixed(1) + '% · ' +
+				_('Sys ') + Number(cpu.sys_pct || 0).toFixed(1) + '% · ' +
+				_('I/O ') + Number(cpu.iowait_pct || 0).toFixed(1) + '%'
+			),
+			E('div', { 'class': 'pa200-progress ' + cpuBarCls }, [E('div', { 'style': 'width:' + Math.round(cpuPct) + '%' })])
 		]),
 
 		// ECC Memory & EDAC

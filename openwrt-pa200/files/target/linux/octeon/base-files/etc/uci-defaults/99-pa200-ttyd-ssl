@@ -1,0 +1,17 @@
+#!/bin/sh
+# Enable HTTPS/TLS on ttyd using uhttpd's certificate so HTTPS LuCI sessions never hit Mixed Active Content (v5.3.0)
+
+if uci -q get ttyd.@ttyd[0] >/dev/null 2>&1; then
+	# Remove interface restriction so ttyd listens on both mgmt0 and br-lan
+	uci -q delete ttyd.@ttyd[0].interface 2>/dev/null || true
+	uci -q set ttyd.@ttyd[0].port='7681'
+	if [ -f /etc/uhttpd.crt ] && [ -f /etc/uhttpd.key ]; then
+		uci -q set ttyd.@ttyd[0].ssl='1'
+		uci -q set ttyd.@ttyd[0].ssl_cert='/etc/uhttpd.crt'
+		uci -q set ttyd.@ttyd[0].ssl_key='/etc/uhttpd.key'
+	fi
+	uci -q commit ttyd
+	/etc/init.d/ttyd restart >/dev/null 2>&1 || true
+fi
+
+exit 0

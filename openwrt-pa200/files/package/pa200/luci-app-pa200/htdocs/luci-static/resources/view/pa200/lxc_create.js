@@ -14,7 +14,7 @@ const callLxcOverview = rpc.declare({
 const callLxcProvision = rpc.declare({
 	object: 'luci.pa200',
 	method: 'lxcProvision',
-	params: ['name', 'distro', 'url', 'arch', 'bridge', 'ip', 'gw', 'dns', 'ram', 'cpus', 'autostart', 'start_now'],
+	params: ['name', 'distro', 'url', 'arch', 'bridge', 'ip', 'gw', 'dns', 'ram', 'cpus', 'autostart', 'start_now', 'data_dir'],
 	expect: {}
 });
 
@@ -78,6 +78,17 @@ return view.extend({
 		]);
 		const autoChk = E('input', { 'type': 'checkbox' });
 		const startChk = E('input', { 'type': 'checkbox', 'checked': 'checked' });
+		const dataDirIn = E('input', {
+			'type': 'text',
+			'class': 'cbi-input-text',
+			'style': 'width:100%;',
+			'placeholder': '/srv/lxc-data/ct1 (' + _('optional — mounted at /data inside container, survives deletion') + ')'
+		});
+		const diskAvailMb = Number((ov.storage && ov.storage.avail_mb) || 0);
+		const diskTotalMb = Number((ov.storage && ov.storage.total_mb) || 0);
+		const diskInfoText = diskTotalMb > 0
+			? (_('Shared ext4 storage on /srv/lxc: ') + (diskAvailMb / 1024).toFixed(2) + ' GiB ' + _('free of') + ' ' + (diskTotalMb / 1024).toFixed(2) + ' GiB (' + _('no fixed per-container quota yet — shares available SSD space; per-container quota planned for a future release') + ').')
+			: _('Shared ext4 storage on /srv/lxc (no fixed per-container disk quota; shares available SSD space).');
 
 		distroSel.addEventListener('change', function () {
 			if (distroSel.value === 'gentoo') {
@@ -121,7 +132,8 @@ return view.extend({
 					ramSel.value,
 					cpuSel.value,
 					autoChk.checked ? 1 : 0,
-					startChk.checked ? 1 : 0
+					startChk.checked ? 1 : 0,
+					dataDirIn.value.trim()
 				).then(function (res) {
 					if (res && res.ok) {
 						ui.addNotification(null, E('p', {}, _('Provisioning started for container ') + res.name + '.'), 'info');
@@ -180,6 +192,8 @@ return view.extend({
 					row(_('DNS Server(s)'), dnsIn, _('Separate from Gateway. Enter one or more DNS IPs separated by commas or spaces (e.g. 1.1.1.1, 8.8.8.8). Leave blank to use DHCP DNS.')),
 					row(_('Memory Limit (cgroup2)'), ramSel, _('Maximum RAM allocated to this container (PA-200 supports 4 GB or 8 GB ECC).')),
 					row(_('CPU Affinity'), cpuSel, _('Pin to Core 0, Core 1, or allow both CN6320 cores.')),
+					row(_('Disk Allocation'), E('div', { 'class': 'pa200-kpi-sub', 'style': 'font-weight:500;' }, diskInfoText)),
+					row(_('Persistent Data Dir (Host → /data)'), dataDirIn, _('Optional host directory under /srv/... or /mnt/... bind-mounted at /data inside the container. Survives container deletion and reprovisioning (ideal for databases and persistent configs).')),
 					row(_('Startup Options'), E('div', { 'class': 'pa200-actions-bar' }, [
 						E('label', {}, [startChk, ' ', _('Start immediately after creation')]),
 						E('label', {}, [autoChk, ' ', _('Autostart on PA-200 boot (lxc-auto)')])

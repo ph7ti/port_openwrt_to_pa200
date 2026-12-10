@@ -64,9 +64,18 @@
 		}
 	},
 
+	"admin/pa200/tailscale": {
+		"title": "Tailscale VPN",
+		"order": 7,
+		"action": {
+			"type": "view",
+			"path": "pa200/tailscale"
+		}
+	},
+
 	"admin/pa200/ota": {
 		"title": "Online Update",
-		"order": 7,
+		"order": 8,
 		"action": {
 			"type": "view",
 			"path": "pa200/ota"
