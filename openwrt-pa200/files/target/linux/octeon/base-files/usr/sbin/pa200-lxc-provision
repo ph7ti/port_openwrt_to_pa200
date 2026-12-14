@@ -540,9 +540,12 @@ if [ -x /usr/sbin/pa200-lxc-console ] && [ -f /etc/config/ttyd ]; then
 		uci -q set ttyd.@ttyd[0].url_arg='1'
 		uci -q set ttyd.@ttyd[0].command='/usr/sbin/pa200-lxc-console'
 		if [ -f /etc/uhttpd.crt ] && [ -f /etc/uhttpd.key ]; then
+			openssl x509 -inform DER -in /etc/uhttpd.crt -outform PEM -out /etc/ttyd.crt 2>/dev/null || cp /etc/uhttpd.crt /etc/ttyd.crt
+			openssl pkey -inform DER -in /etc/uhttpd.key -outform PEM -out /etc/ttyd.key 2>/dev/null || cp /etc/uhttpd.key /etc/ttyd.key
+			chmod 600 /etc/ttyd.key
 			uci -q set ttyd.@ttyd[0].ssl='1'
-			uci -q set ttyd.@ttyd[0].ssl_cert='/etc/uhttpd.crt'
-			uci -q set ttyd.@ttyd[0].ssl_key='/etc/uhttpd.key'
+			uci -q set ttyd.@ttyd[0].ssl_cert='/etc/ttyd.crt'
+			uci -q set ttyd.@ttyd[0].ssl_key='/etc/ttyd.key'
 		fi
 		uci -q commit ttyd
 		[ -x /etc/init.d/ttyd ] && /etc/init.d/ttyd restart >/dev/null 2>&1 || true

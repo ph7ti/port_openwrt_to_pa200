@@ -1,14 +1,18 @@
 #!/bin/sh
-# Enable HTTPS/TLS on ttyd using uhttpd's certificate so HTTPS LuCI sessions never hit Mixed Active Content (v5.3.0)
+# Enable HTTPS/TLS on ttyd using PEM-converted uhttpd cert/key so HTTPS LuCI never hits Mixed Active Content (v5.3.0)
 
 if uci -q get ttyd.@ttyd[0] >/dev/null 2>&1; then
 	# Remove interface restriction so ttyd listens on both mgmt0 and br-lan
 	uci -q delete ttyd.@ttyd[0].interface 2>/dev/null || true
 	uci -q set ttyd.@ttyd[0].port='7681'
 	if [ -f /etc/uhttpd.crt ] && [ -f /etc/uhttpd.key ]; then
+		# OpenWrt uhttpd stores cert/key in DER format; libwebsockets (ttyd) requires PEM
+		openssl x509 -inform DER -in /etc/uhttpd.crt -outform PEM -out /etc/ttyd.crt 2>/dev/null || cp /etc/uhttpd.crt /etc/ttyd.crt
+		openssl pkey -inform DER -in /etc/uhttpd.key -outform PEM -out /etc/ttyd.key 2>/dev/null || cp /etc/uhttpd.key /etc/ttyd.key
+		chmod 600 /etc/ttyd.key
 		uci -q set ttyd.@ttyd[0].ssl='1'
-		uci -q set ttyd.@ttyd[0].ssl_cert='/etc/uhttpd.crt'
-		uci -q set ttyd.@ttyd[0].ssl_key='/etc/uhttpd.key'
+		uci -q set ttyd.@ttyd[0].ssl_cert='/etc/ttyd.crt'
+		uci -q set ttyd.@ttyd[0].ssl_key='/etc/ttyd.key'
 	fi
 	uci -q commit ttyd
 	/etc/init.d/ttyd restart >/dev/null 2>&1 || true
