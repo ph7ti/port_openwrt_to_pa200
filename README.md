@@ -49,6 +49,40 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
 
 ---
 
+## Screenshots & Hardware Proof
+
+All screenshots below were captured live from a real **Palo Alto Networks PA-200** running **OpenWrt 24.10 (`v5.4.0`)** with the preinstalled **MaterialDark** theme.
+
+### PA-200 Appliance Dashboard (Exclusive Menu)
+Live front-panel CPLD LED & RJ-45 bezel visualizer, dual-core CPU % card, 8 GB ECC DDR3 EDAC telemetry, dual-fan W83792G thermal sensors, SSD storage, and voltage rails:
+
+![PA-200 Appliance Dashboard](docs/screenshots/01_pa200_dashboard.png)
+
+### Exclusive PA-200 Menus & Built-In Tools
+
+| Operation Profiles & Smart Conflict Guard | Tailscale Mesh VPN (Visual LuCI UI) |
+| :---: | :---: |
+| ![Operation Profiles](docs/screenshots/02_pa200_profiles.png) | ![Tailscale VPN](docs/screenshots/03_pa200_tailscale.png) |
+| **Online Firmware Updater (OTA + SHA-256)** | **LXC App Store (`ph7ti/octeon-openwrt-scripts`)** |
+| ![PA-200 Online Update](docs/screenshots/04_pa200_ota.png) | ![LXC App Store](docs/screenshots/05_lxc_appstore.png) |
+
+### Monitoring, Statistics & System Enhancements
+
+| Statistics (Short Intervals + RRD Retention Policy) | Visual Scheduled Tasks (`crontab.guru`-style) |
+| :---: | :---: |
+| ![Statistics & RRD Retention](docs/screenshots/06_statistics_graphs.png) | ![Visual Crontab Builder](docs/screenshots/07_crontab_builder.png) |
+
+**Precise Process Monitor (`Status → Processes` — direct `/proc` decimal `%CPU` & `%MEM` / RSS MB):**
+
+![Precise Process Monitor](docs/screenshots/08_processes_monitor.png)
+
+### Real Hardware CLI Proof (`ssh root@pa200`)
+Verbatim SSH output from the live appliance proving `Palo Alto Networks PA-200` device-tree model, `Linux 6.6.159 mips64` SMP kernel, dual-core `Cavium Octeon II` CPU, `7948 MB` ECC DDR3 RAM with EDAC, `W83792G` dual-fan cooling, Lattice CPLD LEDs, `mgmt0`/`lan0`–`lan3` + Mini-PCIe Wi-Fi, and `pa200-status` live telemetry:
+
+![PA-200 Real Hardware CLI Proof](docs/screenshots/09_cli_hardware.png)
+
+---
+
 ## Quick Start
 
 ### Option A — Use Prebuilt Release Binaries (Fastest)
