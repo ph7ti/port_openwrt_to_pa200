@@ -41,7 +41,7 @@ index db99e02..e127fb0 100644
  		ubnt,usg)
  			move_config "/dev/sda1" "vfat"
 diff --git a/target/linux/octeon/base-files/lib/upgrade/platform.sh b/target/linux/octeon/base-files/lib/upgrade/platform.sh
-index b8a8567..a0da3a8 100755
+index b8a8567..3cd484d 100755
 --- a/target/linux/octeon/base-files/lib/upgrade/platform.sh
 +++ b/target/linux/octeon/base-files/lib/upgrade/platform.sh
 @@ -5,6 +5,10 @@
@@ -55,17 +55,17 @@ index b8a8567..a0da3a8 100755
  
  platform_get_rootfs() {
  	local rootfsdev
-@@ -48,7 +52,8 @@ platform_copy_config_helper() {
+@@ -47,6 +51,9 @@ platform_copy_config_helper() {
+ 
  platform_copy_config() {
  	case "$(board_name)" in
- 	erlite|\
--	ubnt,usg)
-+	ubnt,usg|\
 +	paloalto,pa-200)
++		platform_copy_config_helper /dev/sda1 ext3
++		;;
+ 	erlite|\
+ 	ubnt,usg)
  		platform_copy_config_helper /dev/sda1 vfat
- 		;;
- 	itus,shield-router)
-@@ -62,6 +67,9 @@ platform_copy_config() {
+@@ -62,6 +69,9 @@ platform_copy_config() {
  	cisco,vedge1000)
  		platform_copy_config_helper "$(platform_get_n821_disk 1)" ext2
  		;;
@@ -75,7 +75,7 @@ index b8a8567..a0da3a8 100755
  	esac
  }
  
-@@ -84,33 +92,56 @@ platform_do_flash() {
+@@ -84,33 +94,56 @@ platform_do_flash() {
  		echo "flashing Itus Kernel to /boot/$kernel (/dev/mmblk1p1)"
  		tar -Oxf $tar_file "$board_dir/kernel" > /boot/$kernel
  	else
@@ -150,7 +150,17 @@ index b8a8567..a0da3a8 100755
  	sync
  	umount /boot
  }
-@@ -151,10 +182,49 @@ platform_do_upgrade() {
+@@ -133,7 +166,8 @@ platform_do_upgrade() {
+ 		kernel=/dev/mmcblk0p1
+ 		;;
+ 	erlite|\
+-	ubnt,usg)
++	ubnt,usg|\
++	paloalto,pa-200)
+ 		kernel=/dev/sda1
+ 		;;
+ 	itus,shield-router)
+@@ -151,10 +185,49 @@ platform_do_upgrade() {
  	return 0
  }
  
