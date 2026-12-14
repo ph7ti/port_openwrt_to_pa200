@@ -1,0 +1,10 @@
+#!/bin/sh
+# Apply default lean PA-200 profile on first boot so unused corporate daemons (FRR, Keepalived, Snort, SNMP, IPsec, OpenVPN) stay stopped until needed (v5.4.0)
+
+APPLIED="$(uci -q get pa200_profile.main.applied_at 2>/dev/null || true)"
+if [ -z "$APPLIED" ] && [ -x /usr/sbin/pa200-profile ]; then
+	ACTIVE="$(uci -q get pa200_profile.main.active 2>/dev/null || echo 'homelab')"
+	/usr/sbin/pa200-profile apply "$ACTIVE" >/dev/null 2>&1 || true
+fi
+
+exit 0

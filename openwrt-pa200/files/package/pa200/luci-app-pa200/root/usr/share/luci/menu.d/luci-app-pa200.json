@@ -19,9 +19,18 @@
 		}
 	},
 
+	"admin/pa200/profiles": {
+		"title": "Operation Profiles",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "pa200/profiles"
+		}
+	},
+
 	"admin/pa200/cooling": {
 		"title": "Thermal & Dual-Fan",
-		"order": 2,
+		"order": 3,
 		"action": {
 			"type": "view",
 			"path": "pa200/cooling"

@@ -1,8 +1,8 @@
-# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW, LuCI & LXC Edition (v5.3.0)
+# OpenWrt 24.10 for Palo Alto Networks PA-200 — Enterprise Firewall, NGFW, LuCI & LXC Edition (v5.4.0)
 
 > **Languages / Idiomas:** **English** | [Português (Guia Completo)](docs/pt/GUIA.md) | [Español (Guía Completa)](docs/es/GUIA.md)
 
-[![Project Version](https://img.shields.io/badge/Project-v5.3.0%20OTA%20%2B%20Tailscale%20UI%20%2B%20LXC%20%2B%20NGFW-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v5.3.0)
+[![Project Version](https://img.shields.io/badge/Project-v5.4.0%20Profiles%20%2B%20OTA%20%2B%20Tailscale%20UI%20%2B%20LXC-brightgreen.svg)](https://github.com/ph7ti/port_openwrt_to_pa200/releases/tag/v5.4.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%20%2F%20Linux%206.6-00B5E2.svg)](https://openwrt.org/)
 [![Target](https://img.shields.io/badge/Target-octeon%20(MIPS64)-orange.svg)](openwrt-pa200/)
@@ -24,7 +24,8 @@ Give retired **Palo Alto Networks PA-200** enterprise firewalls a second life wi
   - `mgmt0`: **Broadcom BCM5241** (10/100 MII) — LAN (`br-lan`, `192.168.1.1`)
   - `lan0`: **Marvell 88E1240** (10/100/1000 SGMII) — WAN (DHCP)
   - `lan1`, `lan2`, `lan3`: **Marvell 88E1240** (10/100/1000 SGMII) — LAN (`br-lan`, `192.168.1.1`)
-- **Dashboard CPU %, Visual Tailscale UI, Short Stats Intervals & RRD Retention, Crontab Builder, Precise Processes & HTTPS TTY (New in v5.3.0):**
+- **Operation Profiles / Presets & Smart Conflict Guard (New in v5.4.0):** New **PA-200 Appliance → Operation Profiles** screen + `pa200-profile` CLI lets you switch in 1 click (zero reboot, zero config loss) between **Home / Residential**, **Homelab / Prosumer** (default), **Corporate SMB / NGFW**, and **Corporate Edge / HA** — keeping all packages installed while disabling unused/heavy daemons (`FRR`, `Keepalived`, `Snort`, `SNMP`, `IPsec`, `OpenVPN`) and automatically preventing `mwan3` ↔ `pbr` routing conflicts.
+- **Dashboard CPU %, Visual Tailscale UI, Short Stats Intervals & RRD Retention, Crontab Builder, Precise Processes & HTTPS TTY (v5.3.0):**
   - **Live CPU % Card** in **PA-200 Appliance → Dashboard** (with per-core C0/C1 breakdown, User/Sys/I/O stats, and progress bar matching the Memory card).
   - **Preinstalled Tailscale + Visual LuCI UI (`PA-200 Appliance → Tailscale VPN`):** 1-click Login URL or Auth Key authentication, Exit Node, Subnet Router advertising, MagicDNS, SSH toggle, and live Tailnet Peers table.
   - **Statistics (`luci-app-statistics`):** Short graph intervals (**`5min`, `15min`, `30min`, `1hour`**) + **Database Retention & Size Limit** policy (`days`/`weeks`/`months`/`years` + circular pruning when approaching max MB via `pa200-rrd-enforce`).

@@ -493,6 +493,18 @@ const methods = {
 			if (!access(`/etc/init.d/${svc}`, 'x'))
 				return { ok: false, error: `Service ${svc} is not installed` };
 
+			// Smart Conflict Guard: mwan3 and pbr both manipulate fwmark / ip rules and must never run simultaneously
+			let conflict_resolved = '';
+			if (action == 'start' || action == 'enable' || action == 'restart') {
+				if (svc == 'mwan3' && access('/etc/init.d/pbr', 'x')) {
+					run_cmd('uci -q set pbr.config.enabled=0; uci -q commit pbr; /etc/init.d/pbr stop >/dev/null 2>&1; /etc/init.d/pbr disable >/dev/null 2>&1');
+					conflict_resolved = 'Automatically disabled conflicting service "pbr" (mwan3 and pbr cannot run together).';
+				} else if (svc == 'pbr' && access('/etc/init.d/mwan3', 'x')) {
+					run_cmd('/etc/init.d/mwan3 stop >/dev/null 2>&1; /etc/init.d/mwan3 disable >/dev/null 2>&1');
+					conflict_resolved = 'Automatically disabled conflicting service "mwan3" (pbr and mwan3 cannot run together).';
+				}
+			}
+
 			const gate = UCI_GATED_SERVICES[svc];
 			if (gate) {
 				const uci = cursor();
@@ -520,7 +532,7 @@ const methods = {
 			}
 
 			const rc = init_action(svc, action);
-			return { ok: (rc == true || rc == 0), service: svc, action };
+			return { ok: (rc == true || rc == 0), service: svc, action, conflict_resolved };
 		}
 	},
 
@@ -2254,6 +2266,61 @@ const methods = {
 				run_cmd('/usr/sbin/pa200-rrd-enforce >/dev/null 2>&1 || true');
 			run_cmd('/etc/init.d/luci_statistics restart >/dev/null 2>&1 || /etc/init.d/collectd restart >/dev/null 2>&1 || true');
 			return { ok: true, timespans: span_str, max_size_mb: max_mb, interval };
+		}
+	},
+
+	getProfileStatus: {
+		call: function() {
+			const u = cursor();
+			u.load('pa200_profile');
+			const active = u.get('pa200_profile', 'main', 'active') ?? 'homelab';
+			const applied_at = u.get('pa200_profile', 'main', 'applied_at') ?? '';
+
+			const rc_entries = lsdir('/etc/rc.d') ?? [];
+			const enabled_map = {};
+			for (let e in rc_entries) {
+				const m = match(e, /^S[0-9]{2}(.+)$/);
+				if (m) enabled_map[m[1]] = true;
+			}
+			const is_on = (id) => !!enabled_map[id];
+
+			const conflicts = [];
+			if (is_on('mwan3') && is_on('pbr'))
+				push(conflicts, 'mwan3 and pbr are both enabled (fwmark/ip-rule routing conflict — disable one).');
+			if (is_on('unbound') && is_on('https-dns-proxy'))
+				push(conflicts, 'Unbound and https-dns-proxy are both enabled (redundant DNS privacy layers).');
+
+			const svc_states = {};
+			for (let id in ['pa200-fancontrol', 'collectd', 'nlbwmon', 'vnstat', 'adblock', 'https-dns-proxy', 'unbound', 'banip', 'crowdsec', 'netifyd', 'addrwatch', 'snort', 'haproxy', 'mwan3', 'pbr', 'frr', 'keepalived', 'swanctl', 'openvpn', 'tailscale', 'snmpd', 'softflowd', 'rsyslog', 'lxc-auto', 'ttyd']) {
+				svc_states[id] = is_on(id);
+			}
+
+			const lock_pid = read_int('/tmp/pa200-profile.lock');
+			const applying = (lock_pid != null && access(`/proc/${lock_pid}`)) ? true : false;
+
+			return {
+				active,
+				applied_at,
+				applying,
+				conflicts,
+				services: svc_states
+			};
+		}
+	},
+
+	applyProfile: {
+		args: { profile: 'homelab' },
+		call: function(req) {
+			const prof = trim(req.args?.profile ?? '');
+			if (!match(prof, /^(home|homelab|corp_smb|corp_ha)$/))
+				return { ok: false, error: 'Invalid profile (valid: home, homelab, corp_smb, corp_ha)' };
+			if (!access('/usr/sbin/pa200-profile', 'x'))
+				return { ok: false, error: 'pa200-profile script not installed' };
+			const lock_pid = read_int('/tmp/pa200-profile.lock');
+			if (lock_pid != null && access(`/proc/${lock_pid}`))
+				return { ok: false, error: 'A profile switch is already running' };
+			run_cmd(`( echo $$ > /tmp/pa200-profile.lock; /usr/sbin/pa200-profile apply ${prof}; rm -f /tmp/pa200-profile.lock ) </dev/null >/tmp/pa200-profile.log 2>&1 &`);
+			return { ok: true, profile: prof, applying: true };
 		}
 	}
 };

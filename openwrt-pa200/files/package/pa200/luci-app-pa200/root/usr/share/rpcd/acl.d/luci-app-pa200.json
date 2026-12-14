@@ -20,6 +20,7 @@
 					"getProcessStats",
 					"getTailscaleStatus",
 					"getRrdStatsStatus",
+					"getProfileStatus",
 					"runArpScan"
 				],
 				"mwan3": [
@@ -32,6 +33,7 @@
 				"pa200_usb",
 				"pa200_ota",
 				"pa200_tailscale",
+				"pa200_profile",
 				"luci_statistics",
 				"ttyd",
 				"mwan3",
@@ -68,7 +70,8 @@
 					"saveOtaConfig",
 					"tailscaleAction",
 					"saveTailscaleConfig",
-					"saveRrdRetention"
+					"saveRrdRetention",
+					"applyProfile"
 				]
 			},
 			"uci": [
@@ -77,6 +80,7 @@
 				"pa200_usb",
 				"pa200_ota",
 				"pa200_tailscale",
+				"pa200_profile",
 				"luci_statistics"
 			]
 		}

@@ -1,0 +1,3 @@
+config profile 'main'
+	option active 'homelab'
+	option applied_at ''

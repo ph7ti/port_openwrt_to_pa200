@@ -1,0 +1,126 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PA-200 Operation Profiles / Presets Manager (v5.4.0)
+# Safely enables/disables module sets WITHOUT deleting user configs or requiring a reboot.
+# Usage:
+#   pa200-profile status
+#   pa200-profile list
+#   pa200-profile apply <home|homelab|corp_smb|corp_ha>
+
+set -eu
+
+CMD="${1:-status}"
+shift 2>/dev/null || true
+
+set_svc() {
+	svc="$1"
+	want="$2" # 1=enable+start, 0=stop+disable
+
+	# Handle UCI-gated services cleanly so init scripts actually start/stop
+	case "$svc" in
+		adblock)
+			uci -q set adblock.global.adb_enabled="$want" && uci -q commit adblock || true
+			;;
+		banip)
+			uci -q set banip.global.ban_enabled="$want" && uci -q commit banip || true
+			;;
+		pbr)
+			uci -q set pbr.config.enabled="$want" && uci -q commit pbr || true
+			;;
+		unbound)
+			uci -q set unbound.ub_main.enabled="$want" && uci -q commit unbound || true
+			;;
+		snort)
+			uci -q set snort.snort.enabled="$want" && uci -q commit snort || true
+			;;
+	esac
+
+	[ -x "/etc/init.d/$svc" ] || return 0
+
+	if [ "$want" = "1" ]; then
+		"/etc/init.d/$svc" enable >/dev/null 2>&1 || true
+		case "$svc" in
+			adblock|banip|crowdsec|crowdsec-firewall-bouncer|frr|mwan3|pbr|lxc-auto|haproxy|swanctl|netifyd)
+				# Detach heavy/network-bound starts so LuCI RPC never hits XHR timeout
+				( "/etc/init.d/$svc" start ) </dev/null >/dev/null 2>&1 &
+				;;
+			*)
+				"/etc/init.d/$svc" start </dev/null >/dev/null 2>&1 || true
+				;;
+		esac
+	else
+		( "/etc/init.d/$svc" stop ) </dev/null >/dev/null 2>&1 || true
+		"/etc/init.d/$svc" disable >/dev/null 2>&1 || true
+	fi
+}
+
+apply_profile() {
+	prof="$1"
+	case "$prof" in
+		home)
+			ENABLE_LIST="pa200-fancontrol collectd nlbwmon adblock https-dns-proxy"
+			DISABLE_LIST="frr keepalived snort crowdsec crowdsec-firewall-bouncer netifyd addrwatch snmpd softflowd rsyslog swanctl openvpn unbound haproxy mwan3 pbr banip vnstat lxc-auto ttyd"
+			;;
+		homelab)
+			ENABLE_LIST="pa200-fancontrol collectd nlbwmon vnstat adblock https-dns-proxy banip netifyd haproxy ttyd lxc-auto pbr"
+			DISABLE_LIST="frr keepalived snort crowdsec crowdsec-firewall-bouncer addrwatch snmpd softflowd rsyslog swanctl openvpn unbound mwan3"
+			;;
+		corp_smb)
+			ENABLE_LIST="pa200-fancontrol collectd nlbwmon vnstat banip crowdsec crowdsec-firewall-bouncer netifyd addrwatch haproxy mwan3 swanctl snmpd rsyslog softflowd ttyd"
+			DISABLE_LIST="pbr frr keepalived snort openvpn unbound adblock"
+			;;
+		corp_ha)
+			ENABLE_LIST="pa200-fancontrol collectd nlbwmon vnstat banip crowdsec crowdsec-firewall-bouncer netifyd addrwatch haproxy mwan3 swanctl snmpd rsyslog softflowd frr keepalived ttyd"
+			DISABLE_LIST="pbr snort openvpn unbound adblock"
+			;;
+		*)
+			echo "ERROR: Unknown profile '$prof' (valid: home, homelab, corp_smb, corp_ha)"
+			exit 1
+			;;
+	esac
+
+	echo "Applying PA-200 profile: $prof"
+
+	# Disable conflicting/unused modules first to free ports, fwmarks, and RAM cleanly
+	for s in $DISABLE_LIST; do
+		set_svc "$s" 0
+	done
+
+	for s in $ENABLE_LIST; do
+		set_svc "$s" 1
+	done
+
+	NOW="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+	touch /etc/config/pa200_profile
+	uci -q set pa200_profile.main=profile
+	uci -q set pa200_profile.main.active="$prof"
+	uci -q set pa200_profile.main.applied_at="$NOW"
+	uci -q commit pa200_profile
+
+	echo "PROFILE_OK: active=$prof applied_at=$NOW"
+}
+
+case "$CMD" in
+	list)
+		cat <<'EOF'
+home      - Home / Residential (lean, max throughput, Adblock + DoH + nlbwmon, corporate daemons off)
+homelab   - Homelab / Prosumer (LXC + App Store + ttyd + HAProxy + banIP + Netifyd + PBR; mwan3/FRR/HA off)
+corp_smb  - Corporate SMB / NGFW (mwan3 Multi-WAN + banIP + CrowdSec + Netifyd + addrwatch + IPsec + NOC/SNMP/SIEM)
+corp_ha   - Corporate Edge / HA (Full Corporate SMB + FRR BGP/OSPF + Keepalived VRRP HA)
+EOF
+		;;
+	status)
+		ACTIVE="$(uci -q get pa200_profile.main.active 2>/dev/null || echo 'custom')"
+		APPLIED="$(uci -q get pa200_profile.main.applied_at 2>/dev/null || echo '')"
+		echo "active=$ACTIVE applied_at=$APPLIED"
+		;;
+	apply)
+		PROF="${1:-}"
+		[ -n "$PROF" ] || { echo "ERROR: Missing profile name (home|homelab|corp_smb|corp_ha)"; exit 1; }
+		apply_profile "$PROF"
+		;;
+	*)
+		echo "Usage: pa200-profile <list|status|apply <home|homelab|corp_smb|corp_ha>>"
+		exit 1
+		;;
+esac
