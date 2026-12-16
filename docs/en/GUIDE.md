@@ -11,7 +11,7 @@ This guide walks you through every step of installing **OpenWrt 24.10** on a **P
 ### What You Need
 - A **Palo Alto Networks PA-200** firewall (tested on `MERLIN` rev `1.0`, `CN6320`, `U-Boot 4.1.6.0-7`).
 - A **spare 2.5" SATA SSD** (16 GB or larger — strongly recommended so your original PAN-OS SSD remains untouched as an instant backup!).
-- A **Linux PC** (native Linux or VM with USB pass-through) and a **SATA-to-USB adapter** (or free internal SATA port).
+- A **Linux PC** (native Linux or VM with USB pass-through) **or a Windows PC** (using `scripts/provision_pa200_windows.ps1` — native USB+TFTP mode with no Linux required, or SSD flashing via WSL2) and a **SATA-to-USB adapter** (or free internal SATA port).
 - A **Phillips screwdriver** (to open the chassis and remove the SSD bracket).
 - *(Recommended)* An **RJ-45 Cisco-style console cable + USB-to-Serial adapter** to watch the boot log (`9600 8-N-1`, no flow control).
 - *(Optional)* A second compatible **4 GB DDR3 UDIMM** module (the PA-200 has **2 full-size DDR3 slots** and supports up to **8 GB RAM**!).
@@ -50,25 +50,26 @@ Even if you plan to use a separate spare SSD for OpenWrt, taking a full disk ima
 
 ---
 
-## Step 3 — Obtain or Build the OpenWrt Images
+## Step 3 — Clone the Repository (No Manual Download Needed!)
 
-Clone this repository on your Linux PC:
+Clone this repository on your Linux or Windows PC:
 ```bash
 git clone https://github.com/ph7ti/port_openwrt_to_pa200.git
 cd port_openwrt_to_pa200
 ```
 
-### Option A — Download Prebuilt Binaries (Recommended for Most Users)
-1. Go to the [GitHub Releases](https://github.com/ph7ti/port_openwrt_to_pa200/releases) page.
-2. Download into `./release/`:
-   - `openwrt-octeon-generic-paloalto_pa200-vmlinux.elf`
-   - `openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz`
-   - *(Optional)* `openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin`
-   - `SHA256SUMS`
-3. Verify checksums:
-   ```bash
-   (cd release && sha256sum -c --ignore-missing SHA256SUMS)
-   ```
+### Option A — Automatic Download via Provisioning Scripts (Recommended — Fastest)
+**You do NOT need to manually download any image from GitHub Releases!**
+- On **Linux**, running `sudo ./scripts/flash_pa200_ssd.sh /dev/sdX` (or `./scripts/prepare_pa200_usb.sh`) **automatically downloads** the latest release (`openwrt-octeon-generic-paloalto_pa200-ext4-sysupgrade.tar.gz` + `SHA256SUMS`) into `./release/` and verifies SHA-256 before flashing.
+- On **Windows**, running `.\scripts\provision_pa200_windows.ps1` **automatically downloads and verifies** the latest release into `.\release\` and prepares either a **USB provisioning drive** (100% native Windows, no WSL required) or flashes a **SATA SSD via WSL2**:
+  ```powershell
+  # Windows (Native — prepares USB drive E:\ for TFTP+USB no-disassembly install or USB upgrades):
+  .\scripts\provision_pa200_windows.ps1 -DriveLetter E -Format
+
+  # Windows (WSL2 + Administrator — flashes SATA SSD directly):
+  .\scripts\provision_pa200_windows.ps1 -Mode ssd -DiskNumber 2 -Ram 4
+  ```
+  *(You can pin a specific release with `--version v5.4.0` on Linux or `-Version v5.4.0` on Windows, or skip downloads offline with `--no-download` / `-NoDownload`.)*
 
 ### Option B — Build from Source (for Custom Packages or Kernel Tweaks)
 Ensure you have at least **20 GB of free disk space** on a Linux `ext4` filesystem (do **not** build on NTFS/FAT):
@@ -95,10 +96,11 @@ The compiled images and `SHA256SUMS` will be automatically placed in `./release/
    ```bash
    lsblk -o NAME,SIZE,FSTYPE,LABEL,MODEL,MOUNTPOINTS
    ```
-3. Run the flashing script (replace `/dev/sdb` with your target SSD):
+3. Run the flashing script (replace `/dev/sdb` with your target SSD — it will **automatically download and SHA-256 verify** the latest GitHub Release if `./release/` is empty):
    ```bash
    sudo ./scripts/flash_pa200_ssd.sh /dev/sdb
    ```
+   *(On Windows with WSL2, run PowerShell as Administrator: `.\scripts\provision_pa200_windows.ps1 -Mode ssd -DiskNumber <N> -Ram 4`.)*
 4. When asked **how much RAM is installed in your PA-200**:
    - Press **`Enter`** (or type `1`) for **4 GB** *(default — standard stock PA-200)*.
    - Type **`2`** for **8 GB** *(if you upgraded with a second 4 GB DDR3 DIMM)*.
@@ -108,10 +110,10 @@ The compiled images and `SHA256SUMS` will be automatically placed in `./release/
 5. Review the device summary printed by the script and type **`YES-PA200`** when prompted.
 
 **What the script creates on the SSD:**
-- **Partition 1 (`128 MiB`, classic `ext3` without ext4 extents):** Contains `/boot/vmlinux.oct2-mp` (the exact filename U-Boot 4.1.6 automatically loads from `ide 2:1`).
-- **Partition 2 (all remaining space, `ext4`):** The full writable OpenWrt root filesystem (`/`).
+- **Partition 1 (`512 MiB`, classic `ext3` without ext4 extents):** Contains `/boot/vmlinux.oct2-mp` (the exact filename U-Boot 4.1.6 automatically loads from `ide 2:1`).
+- **Partition 2 (all remaining space, `ext4`):** The full writable OpenWrt root filesystem (`/`), automatically expanded with `resize2fs`.
 
-5. Once the script prints `SUCCESS!`, safely unplug the SSD from your PC.
+6. Once the script prints `SUCCESS!`, safely unplug the SSD from your PC.
 
 ---
 
@@ -145,7 +147,7 @@ Default PA-200 OpenWrt port mapping (looking at the front panel):
 | **Port 4** | `lan3` | Marvell 88E1240 (10/100/1000) | **LAN** (`br-lan`, `192.168.1.1`) |
 
 1. Plug an Ethernet cable from your PC into **`MGMT`**, **`lan1`**, **`lan2`**, or **`lan3`**. Your PC will receive an IP address in `192.168.1.0/24` via DHCP.
-2. Open **`http://192.168.1.1`** in your browser to access the **LuCI Web UI** (default user: `root`, no password initially — set one immediately!).
+2. Open **`https://192.168.1.1`** in your browser to access the **LuCI Web UI** (accept the self-signed certificate on first visit; default user: `root`, no password initially — set one immediately!).
 3. Or connect via SSH:
    ```bash
    ssh root@192.168.1.1
@@ -164,7 +166,7 @@ Default PA-200 OpenWrt port mapping (looking at the front panel):
 
 ---
 
-## Front-Panel LEDs, Dual-Fan Control & Hardware Expansions (v2.0)
+## Front-Panel LEDs, Dual-Fan Control & v5.4.0 Features
 
 - **Automatic Front-Panel LEDs:** `STATUS` glows **amber** during boot and switches to **solid green** once OpenWrt is ready; `FAN` and `TEMP` glow **green** when healthy (switching to red/amber and triggering `ALARM` red on fan stall or overheating). All 11 LEDs (`/sys/class/leds/pa200:*`) can also be customized in LuCI under **System → LED Configuration**.
 - **Automatic Dual-Fan Thermal Control (`pa200-fancontrol`):**
@@ -178,7 +180,7 @@ Default PA-200 OpenWrt port mapping (looking at the front panel):
   /etc/init.d/pa200-fancontrol restart
   ```
 - **Internal Mini-PCIe Wi-Fi (`358 RB` / `J5-1`, PCIe Port 0):** The soldered half-height Mini-PCIe slot is active on PCIe Port 0! Drivers & firmware for **Intel (`iwlwifi` + `iwl6000g2a` for Centrino 6205)**, **Atheros/Qualcomm (`ath9k`, `ath10k` + `qca988x`)**, and **MediaTek (`mt76x2`)** plus `wpad-basic-mbedtls` and `iw` are preinstalled. Attach external **U.FL (MHF1) → RP-SMA** antennas before enabling the radio under **Network → Wireless** in LuCI. *(Note: Intel Centrino 6205 supports 2.4 GHz AP and 2.4/5 GHz Client; use Atheros/MediaTek for full 5 GHz AP. mSATA SSDs are not compatible because the slot carries PCIe lanes.)*
-- **Preinstalled v3.1 Enterprise Firewall & NGFW/SOC Suite ([Full Guide](../ENTERPRISE_FIREWALL_V3.md)):** Access LuCI over **HTTPS (`https://192.168.1.1`)** (with **Material** theme option), run **`pa200-status`** for live hardware/ECC/fan/NGFW telemetry, and use **Snort 3** (IDS/IPS + `kmod-nft-queue`), **CrowdSec + Firewall Bouncer** (+ LuCI), **Netifyd** (L7 DPI/App-ID), **addrwatch + arp-scan**, **Unbound** recursive DNSSEC/DoT (+ LuCI), **PBR** (+ LuCI), **ACME** Let's Encrypt (+ LuCI), **HAProxy 3.0**, **Keepalived** HA VRRP (+ LuCI), **rsyslog** (SIEM), **softflowd** (NetFlow), **SNMPv3** (+ LuCI), **vnStat2** & **Watchcat** (+ LuCI), **banIP**, **Adblock + DoH**, **MWAN3**, **FRR** (BGP/OSPF), **WireGuard / OpenVPN / strongSwan IPsec (+ LuCI) / Tailscale-ready**, **SQM/CAKE**, **nlbwmon**, **LuCI Statistics** (`lm-sensors`), **LXC-ready** containers ([LXC Tutorial: Gentoo, Alpine, Debian & OpenWrt](../LXC_CONTAINERS.md)), and full USB drivers.
+- **Preinstalled v5.4.0 Appliance Suite:** Access LuCI over **HTTPS (`https://192.168.1.1`)** with **MaterialDark** theme and **PA-200 Appliance** command center ([LuCI Dashboard Guide](../PA200_LUCI_V4.md)): **Operation Profiles** (`Home` / `Homelab` / `Corporate SMB` / `Corporate Edge`), visual **Tailscale VPN**, **Online Firmware Updater (OTA)**, **USB Provisioner & No-Disassembly TFTP Install** ([USB & TFTP Guide](../USB_AND_TFTP_INSTALL_V4_2.md)), **Enterprise Firewall & NGFW/SOC** ([Firewall Guide](../ENTERPRISE_FIREWALL_V3.md)), **LXC Containers & 1-Click App Store** ([LXC Guide](../LXC_CONTAINERS.md) · [Community Scripts](../COMMUNITY_SCRIPTS.md)), and **7 Copy-Paste Initial Config Scenarios** ([Initial Config Scenarios](../INITIAL_CONFIG_SCENARIOS.md)).
 
 ---
 

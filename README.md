@@ -95,7 +95,7 @@ Verbatim SSH output from the live appliance proving `Palo Alto Networks PA-200` 
    # sudo ./scripts/flash_pa200_ssd.sh /dev/sdX --ram 4
    # sudo ./scripts/flash_pa200_ssd.sh /dev/sdX --ram 8 --version v5.4.0
    ```
-   *(For no-disassembly USB/TFTP provisioning, `./scripts/prepare_pa200_usb.sh` also auto-downloads the latest release and populates `/pa200-install/` and `/pa200-update/`.)*
+   *(For no-disassembly USB/TFTP provisioning on Linux, `./scripts/prepare_pa200_usb.sh` also auto-downloads the latest release. On **Windows**, use `.\scripts\provision_pa200_windows.ps1` for native USB provisioning or WSL2 SSD flashing!)*
 3. Install the SSD inside the PA-200, power it on, and connect to **`https://192.168.1.1`** (LuCI) or `ssh root@192.168.1.1` on ports **`MGMT`**, **`lan1`**, **`lan2`**, or **`lan3`**.
 
 ### Option B — Build & Customize from Source
