@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Ensure Intel Centrino 6205 (iwlwifi/iwldvm) loads with AP-safe parameters on MIPS64 PA-200
+if [ -f /etc/modules.d/iwlwifi ]; then
+	printf 'iwlwifi bt_coex_active=0 swcrypto=1\niwldvm\niwlmvm\n' > /etc/modules.d/iwlwifi
+fi
+exit 0

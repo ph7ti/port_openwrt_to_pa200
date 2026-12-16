@@ -90,11 +90,16 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Wi-Fi en br-lan (SSID: PA-200)
+# 5) Wi-Fi en br-lan (SSID: PA-200 — canal fijo + NOHT + legacy_rates para compatibilidad AP Intel iwlwifi)
+if [ -f /etc/modules.d/iwlwifi ]; then
+  printf 'iwlwifi bt_coex_active=0 swcrypto=1\niwldvm\niwlmvm\n' > /etc/modules.d/iwlwifi
+fi
 [ -f /etc/config/wireless ] || wifi config
 uci set wireless.radio0.disabled='0'
 uci set wireless.radio0.band='2g'
-uci set wireless.radio0.channel='auto'
+uci set wireless.radio0.channel='6'
+uci set wireless.radio0.htmode='NOHT'
+uci set wireless.radio0.legacy_rates='1'
 uci set wireless.radio0.country='ES'
 uci set wireless.default_radio0=wifi-iface
 uci set wireless.default_radio0.device='radio0'
@@ -103,6 +108,8 @@ uci set wireless.default_radio0.mode='ap'
 uci set wireless.default_radio0.ssid='PA-200'
 uci set wireless.default_radio0.encryption='psk2'
 uci set wireless.default_radio0.key='ph7ti@change-me'
+uci set wireless.default_radio0.isolate='0'
+uci set wireless.default_radio0.wpa_disable_eapol_key_retries='0'
 uci set wireless.default_radio0.disabled='0'
 
 # 6) Firewall: NAT LAN -> WAN, entrada WAN bloqueada
@@ -179,11 +186,16 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Wi-Fi en br-lan (SSID: PA-200)
+# 5) Wi-Fi en br-lan (SSID: PA-200 — canal fijo + NOHT + legacy_rates para compatibilidad AP Intel iwlwifi)
+if [ -f /etc/modules.d/iwlwifi ]; then
+  printf 'iwlwifi bt_coex_active=0 swcrypto=1\niwldvm\niwlmvm\n' > /etc/modules.d/iwlwifi
+fi
 [ -f /etc/config/wireless ] || wifi config
 uci set wireless.radio0.disabled='0'
 uci set wireless.radio0.band='2g'
-uci set wireless.radio0.channel='auto'
+uci set wireless.radio0.channel='6'
+uci set wireless.radio0.htmode='NOHT'
+uci set wireless.radio0.legacy_rates='1'
 uci set wireless.radio0.country='ES'
 uci set wireless.default_radio0=wifi-iface
 uci set wireless.default_radio0.device='radio0'
@@ -192,6 +204,8 @@ uci set wireless.default_radio0.mode='ap'
 uci set wireless.default_radio0.ssid='PA-200'
 uci set wireless.default_radio0.encryption='psk2'
 uci set wireless.default_radio0.key='ph7ti@change-me'
+uci set wireless.default_radio0.isolate='0'
+uci set wireless.default_radio0.wpa_disable_eapol_key_retries='0'
 uci set wireless.default_radio0.disabled='0'
 
 # 6) Firewall: NAT LAN -> WAN, entrada WAN bloqueada
