@@ -90,27 +90,58 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Wi-Fi en br-lan (SSID: PA-200 — canal fijo + NOHT + legacy_rates para compatibilidad AP Intel iwlwifi)
+# 5) Wi-Fi en br-lan (SSID: PA-200 — detecta Dual-Band / prioriza 5 GHz si soporta modo AP y usa 2.4 GHz como secundario/respaldo)
 if [ -f /etc/modules.d/iwlwifi ]; then
   printf 'iwlwifi bt_coex_active=0 swcrypto=1\niwldvm\niwlmvm\n' > /etc/modules.d/iwlwifi
 fi
 [ -f /etc/config/wireless ] || wifi config
-uci set wireless.radio0.disabled='0'
-uci set wireless.radio0.band='2g'
-uci set wireless.radio0.channel='6'
-uci set wireless.radio0.htmode='NOHT'
-uci set wireless.radio0.legacy_rates='1'
-uci set wireless.radio0.country='ES'
-uci set wireless.default_radio0=wifi-iface
-uci set wireless.default_radio0.device='radio0'
-uci set wireless.default_radio0.network='lan'
-uci set wireless.default_radio0.mode='ap'
-uci set wireless.default_radio0.ssid='PA-200'
-uci set wireless.default_radio0.encryption='psk2'
-uci set wireless.default_radio0.key='ph7ti@change-me'
-uci set wireless.default_radio0.isolate='0'
-uci set wireless.default_radio0.wpa_disable_eapol_key_retries='0'
-uci set wireless.default_radio0.disabled='0'
+
+IS_IWL=0
+lsmod | grep -q '^iwldvm' && IS_IWL=1
+
+configure_radio() {
+  local rad="$1" band="$2" chan="$3" ht="$4"
+  uci set wireless.${rad}.disabled='0'
+  uci set wireless.${rad}.band="$band"
+  uci set wireless.${rad}.channel="$chan"
+  uci set wireless.${rad}.htmode="$ht"
+  uci set wireless.${rad}.country='ES'
+  [ "$IS_IWL" = "1" ] && uci set wireless.${rad}.legacy_rates='1'
+
+  local iface="default_${rad}"
+  uci set wireless.${iface}=wifi-iface
+  uci set wireless.${iface}.device="$rad"
+  uci set wireless.${iface}.network='lan'
+  uci set wireless.${iface}.mode='ap'
+  uci set wireless.${iface}.ssid='PA-200'
+  uci set wireless.${iface}.encryption='psk2'
+  uci set wireless.${iface}.key='ph7ti@change-me'
+  uci set wireless.${iface}.isolate='0'
+  uci set wireless.${iface}.wpa_disable_eapol_key_retries='0'
+  uci set wireless.${iface}.ieee80211r='1'
+  uci set wireless.${iface}.mobility_domain='pa20'
+  uci set wireless.${iface}.ft_over_ds='0'
+  uci set wireless.${iface}.ft_psk_generate_local='1'
+  uci set wireless.${iface}.disabled='0'
+}
+
+for rad in $(uci show wireless | sed -n 's/^wireless\.\(radio[0-9]*\)=wifi-device$/\1/p'); do
+  phy="phy${rad#radio}"
+  # Selecciona el primer canal 5 GHz que permite modo AP (sin 'no IR' ni 'disabled')
+  ch5="$(iw "$phy" info 2>/dev/null | awk '/\* 5[0-9]{3}(\.[0-9]+)? MHz \[[0-9]+\]/ && !/no IR/ && !/disabled/ { match($0, /\[[0-9]+\]/); print substr($0, RSTART+1, RLENGTH-2); exit }')"
+  ch2="$(iw "$phy" info 2>/dev/null | awk '/\* 24[0-9]{2}(\.[0-9]+)? MHz \[[0-9]+\]/ && !/no IR/ && !/disabled/ { match($0, /\[[0-9]+\]/); print substr($0, RSTART+1, RLENGTH-2); exit }')"
+  if [ -n "$ch5" ]; then
+    # Prioriza 5 GHz (usa VHT80 si es soportado, si no HT40)
+    ht5="HT40"
+    iw "$phy" info 2>/dev/null | grep -q "VHT Capabilities" && ht5="VHT80"
+    configure_radio "$rad" "5g" "$ch5" "$ht5"
+  elif [ -n "$ch2" ]; then
+    # Usa 2.4 GHz (NOHT para estabilidad AP en Intel iwlwifi, HT20 para Atheros/MediaTek)
+    ht2="HT20"
+    [ "$IS_IWL" = "1" ] && ht2="NOHT"
+    configure_radio "$rad" "2g" "6" "$ht2"
+  fi
+done
 
 # 6) Firewall: NAT LAN -> WAN, entrada WAN bloqueada
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
@@ -186,27 +217,58 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Wi-Fi en br-lan (SSID: PA-200 — canal fijo + NOHT + legacy_rates para compatibilidad AP Intel iwlwifi)
+# 5) Wi-Fi en br-lan (SSID: PA-200 — detecta Dual-Band / prioriza 5 GHz si soporta modo AP y usa 2.4 GHz como secundario/respaldo)
 if [ -f /etc/modules.d/iwlwifi ]; then
   printf 'iwlwifi bt_coex_active=0 swcrypto=1\niwldvm\niwlmvm\n' > /etc/modules.d/iwlwifi
 fi
 [ -f /etc/config/wireless ] || wifi config
-uci set wireless.radio0.disabled='0'
-uci set wireless.radio0.band='2g'
-uci set wireless.radio0.channel='6'
-uci set wireless.radio0.htmode='NOHT'
-uci set wireless.radio0.legacy_rates='1'
-uci set wireless.radio0.country='ES'
-uci set wireless.default_radio0=wifi-iface
-uci set wireless.default_radio0.device='radio0'
-uci set wireless.default_radio0.network='lan'
-uci set wireless.default_radio0.mode='ap'
-uci set wireless.default_radio0.ssid='PA-200'
-uci set wireless.default_radio0.encryption='psk2'
-uci set wireless.default_radio0.key='ph7ti@change-me'
-uci set wireless.default_radio0.isolate='0'
-uci set wireless.default_radio0.wpa_disable_eapol_key_retries='0'
-uci set wireless.default_radio0.disabled='0'
+
+IS_IWL=0
+lsmod | grep -q '^iwldvm' && IS_IWL=1
+
+configure_radio() {
+  local rad="$1" band="$2" chan="$3" ht="$4"
+  uci set wireless.${rad}.disabled='0'
+  uci set wireless.${rad}.band="$band"
+  uci set wireless.${rad}.channel="$chan"
+  uci set wireless.${rad}.htmode="$ht"
+  uci set wireless.${rad}.country='ES'
+  [ "$IS_IWL" = "1" ] && uci set wireless.${rad}.legacy_rates='1'
+
+  local iface="default_${rad}"
+  uci set wireless.${iface}=wifi-iface
+  uci set wireless.${iface}.device="$rad"
+  uci set wireless.${iface}.network='lan'
+  uci set wireless.${iface}.mode='ap'
+  uci set wireless.${iface}.ssid='PA-200'
+  uci set wireless.${iface}.encryption='psk2'
+  uci set wireless.${iface}.key='ph7ti@change-me'
+  uci set wireless.${iface}.isolate='0'
+  uci set wireless.${iface}.wpa_disable_eapol_key_retries='0'
+  uci set wireless.${iface}.ieee80211r='1'
+  uci set wireless.${iface}.mobility_domain='pa20'
+  uci set wireless.${iface}.ft_over_ds='0'
+  uci set wireless.${iface}.ft_psk_generate_local='1'
+  uci set wireless.${iface}.disabled='0'
+}
+
+for rad in $(uci show wireless | sed -n 's/^wireless\.\(radio[0-9]*\)=wifi-device$/\1/p'); do
+  phy="phy${rad#radio}"
+  # Selecciona el primer canal 5 GHz que permite modo AP (sin 'no IR' ni 'disabled')
+  ch5="$(iw "$phy" info 2>/dev/null | awk '/\* 5[0-9]{3}(\.[0-9]+)? MHz \[[0-9]+\]/ && !/no IR/ && !/disabled/ { match($0, /\[[0-9]+\]/); print substr($0, RSTART+1, RLENGTH-2); exit }')"
+  ch2="$(iw "$phy" info 2>/dev/null | awk '/\* 24[0-9]{2}(\.[0-9]+)? MHz \[[0-9]+\]/ && !/no IR/ && !/disabled/ { match($0, /\[[0-9]+\]/); print substr($0, RSTART+1, RLENGTH-2); exit }')"
+  if [ -n "$ch5" ]; then
+    # Prioriza 5 GHz (usa VHT80 si es soportado, si no HT40)
+    ht5="HT40"
+    iw "$phy" info 2>/dev/null | grep -q "VHT Capabilities" && ht5="VHT80"
+    configure_radio "$rad" "5g" "$ch5" "$ht5"
+  elif [ -n "$ch2" ]; then
+    # Usa 2.4 GHz (NOHT para estabilidad AP en Intel iwlwifi, HT20 para Atheros/MediaTek)
+    ht2="HT20"
+    [ "$IS_IWL" = "1" ] && ht2="NOHT"
+    configure_radio "$rad" "2g" "6" "$ht2"
+  fi
+done
 
 # 6) Firewall: NAT LAN -> WAN, entrada WAN bloqueada
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
