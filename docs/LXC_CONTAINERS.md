@@ -1,5 +1,7 @@
 # Running LXC Containers on the Palo Alto PA-200 (Gentoo, Alpine & Debian)
 
+> **Languages / Idiomas:** **English** | [Português](pt/LXC_CONTAINERS.md) | [Español](es/LXC_CONTAINERS.md)
+>
 > [Back to README](../README.md) | [Enterprise Firewall v3.x](ENTERPRISE_FIREWALL_V3.md) | [Technical Details](TECHNICAL_DETAILS.md)
 
 Our OpenWrt 24.10 kernel for the **Palo Alto PA-200** ships with full Linux container kernel support out of the box:

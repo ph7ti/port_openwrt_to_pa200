@@ -124,10 +124,11 @@ sudo make flash DEV=/dev/sdX
 | [Guia de Uso (Português)](docs/pt/GUIA.md) | Tutorial passo a passo completo em português (abertura do chassi até o primeiro uso) |
 | [Guía de Uso (Español)](docs/es/GUIA.md) | Tutorial paso a paso completo en español (apertura del chasis hasta el primer uso) |
 | [Initial Config Scenarios (EN)](docs/INITIAL_CONFIG_SCENARIOS.md) · [PT](docs/pt/INITIAL_CONFIG_SCENARIOS.md) · [ES](docs/es/INITIAL_CONFIG_SCENARIOS.md) | 7 copy-paste UCI templates for Router + Wi-Fi, Static/DHCP WAN, Multi-WAN (`mwan3`), and 2× PA-200 HA (`Keepalived` VRRP) |
-| [No-Disassembly TFTP + USB Install (v4.2)](docs/USB_AND_TFTP_INSTALL_V4_2.md) | Install OpenWrt without opening the chassis (`pa200-tftp-installer.elf`), PAN-OS backup/restore & USB Auto-Provisioner |
-| [Native LuCI Dashboard v4.2](docs/PA200_LUCI_V4.md) | Native `luci-app-pa200` web UI (`MaterialDark`, Load Balancer, USB Provisioner, Dual-Fan, CPLD LEDs & NGFW/SOC telemetry) |
-| [Enterprise Firewall v3.0 / v3.1](docs/ENTERPRISE_FIREWALL_V3.md) | Complete security stack (`Snort 3`, `CrowdSec`, `Netifyd`, `banIP`, `Adblock`, `DoH`, `Unbound`, `FRR`, `strongSwan`, `pa200-status`) |
-| [LXC Containers Guide](docs/LXC_CONTAINERS.md) | Step-by-step tutorial for running **Gentoo**, **Alpine**, **Debian**, and **OpenWrt** LXC containers on PA-200 (`mips64`) |
+| [No-Disassembly TFTP + USB Install (EN)](docs/USB_AND_TFTP_INSTALL_V4_2.md) · [PT](docs/pt/USB_AND_TFTP_INSTALL_V4_2.md) · [ES](docs/es/USB_AND_TFTP_INSTALL_V4_2.md) | Install OpenWrt without opening the chassis (`pa200-tftp-installer.elf`), PAN-OS backup/restore & USB Auto-Provisioner |
+| [Native LuCI Dashboard v4.2 (EN)](docs/PA200_LUCI_V4.md) · [PT](docs/pt/PA200_LUCI_V4.md) · [ES](docs/es/PA200_LUCI_V4.md) | Native `luci-app-pa200` web UI (`MaterialDark`, Load Balancer, USB Provisioner, Dual-Fan, CPLD LEDs & NGFW/SOC telemetry) |
+| [Enterprise Firewall v3.0 / v3.1 (EN)](docs/ENTERPRISE_FIREWALL_V3.md) · [PT](docs/pt/ENTERPRISE_FIREWALL_V3.md) · [ES](docs/es/ENTERPRISE_FIREWALL_V3.md) | Complete security stack (`Snort 3`, `CrowdSec`, `Netifyd`, `banIP`, `Adblock`, `DoH`, `Unbound`, `FRR`, `strongSwan`, `pa200-status`) |
+| [Community Scripts / LXC App Store (EN)](docs/COMMUNITY_SCRIPTS.md) · [PT](docs/pt/COMMUNITY_SCRIPTS.md) · [ES](docs/es/COMMUNITY_SCRIPTS.md) | 1-click self-hosted `mips64` LXC apps synced from `ph7ti/octeon-openwrt-scripts` |
+| [LXC Containers Guide (EN)](docs/LXC_CONTAINERS.md) · [PT](docs/pt/LXC_CONTAINERS.md) · [ES](docs/es/LXC_CONTAINERS.md) | Step-by-step tutorial for running **OpenWrt Lite**, **Gentoo**, **Alpine**, and **Debian** LXC containers on PA-200 (`mips64`) |
 | [Technical Details](docs/TECHNICAL_DETAILS.md) | Deep dive into everything modified (DTS, SMP, `mem=` fix, `sata_sil24`, W83792G fan PWM, CPLD LEDs, power tuning) |
 | [Hardware Findings](docs/HARDWARE_FINDINGS.md) | Complete board reverse engineering, chip BOM, photos, MDIO/I2C/CPLD/MTD maps & 8 GB RAM upgrade |
 | [PA-220 Feasibility Study (On Hold)](docs/PA220_FEASIBILITY.md) | Hardware comparison and OpenWrt feasibility analysis for the quad-core CN7130 Palo Alto PA-220 |

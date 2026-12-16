@@ -1,5 +1,7 @@
 # No-Disassembly Installation (TFTP + USB) & USB Provisioning (Project v4.2)
 
+> **Languages / Idiomas:** **English** | [Português](pt/USB_AND_TFTP_INSTALL_V4_2.md) | [Español](es/USB_AND_TFTP_INSTALL_V4_2.md)
+>
 > [Back to README](../README.md) | [Native LuCI Dashboard v4.2](PA200_LUCI_V4.md) | [Technical Details](TECHNICAL_DETAILS.md)
 
 **Project v4.2** adds complete **no-disassembly installation and USB firmware provisioning** for the Palo Alto Networks PA-200 — allowing you to replace stock PAN-OS (with optional full SSD backup to USB!) or upgrade existing OpenWrt appliances **without ever opening the chassis**.

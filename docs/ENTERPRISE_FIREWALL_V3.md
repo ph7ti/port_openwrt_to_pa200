@@ -1,5 +1,7 @@
 # PA-200 Enterprise Firewall & NGFW/SOC Edition (Project v3.0 / v3.1)
 
+> **Languages / Idiomas:** **English** | [Português](pt/ENTERPRISE_FIREWALL_V3.md) | [Español](es/ENTERPRISE_FIREWALL_V3.md)
+>
 > [Back to README](../README.md) | [Technical Details](TECHNICAL_DETAILS.md) | [Hardware Findings](HARDWARE_FINDINGS.md)
 
 **Project v3.1 ("PA-200 NGFW / SOC Edition")** expands our **v3.0 Enterprise Firewall** release on OpenWrt 24.10 (Linux 6.6.159, MIPS64 big-endian) with **Next-Generation Firewall (NGFW) & SOC** capabilities — verified live on physical PA-200 hardware (2× 800 MHz CN6320, 4 GB / 8 GB ECC DDR3, SATA SSD).

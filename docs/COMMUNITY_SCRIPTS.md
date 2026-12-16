@@ -1,5 +1,7 @@
 # PA-200 Community Scripts / LXC App Store (`v5.2.0`)
 
+> **Languages / Idiomas:** **English** | [Português](pt/COMMUNITY_SCRIPTS.md) | [Español](es/COMMUNITY_SCRIPTS.md)
+>
 > [Back to README](../README.md) | [LXC Containers Guide](LXC_CONTAINERS.md) | [Independent Scripts Repository (`ph7ti/octeon-openwrt-scripts`)](https://github.com/ph7ti/octeon-openwrt-scripts)
 
 Inspired by [Proxmox VE Community Scripts](https://community-scripts.org/), **PA-200 Community Scripts** lets you deploy isolated, ready-to-use self-hosted services inside native **MIPS64 Big-Endian (`mips64_octeonplus`) LXC containers** in a single click — either from the LuCI web UI (**Containers (LXC) → App Store / Scripts**) or via CLI (`pa200-app-deploy`).
