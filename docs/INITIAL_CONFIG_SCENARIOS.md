@@ -29,9 +29,9 @@ This guide provides **7 ready-to-use initial configuration scenarios** via CLI (
 | **2** | Standard Router with Wi-Fi (Dynamic DHCP WAN) | `lan0` (DHCP) | — | `lan1`, `lan2`, `lan3`, `mgmt0`, `radio0` | Yes | `home` / `homelab` |
 | **3** | Standard Router without Wi-Fi (Static WAN IP) | `lan0` (Static) | — | `lan1`, `lan2`, `lan3`, `mgmt0` | No | `home` / `homelab` |
 | **4** | Standard Router without Wi-Fi (Dynamic DHCP WAN) | `lan0` (DHCP) | — | `lan1`, `lan2`, `lan3`, `mgmt0` | No | `home` / `homelab` |
-| **5** | High Availability Router (2× PA-200 HA / VRRP) | `lan0` (Static + VIP)* | `lan1` | `lan2`, `lan3`, `mgmt0` (VIP `.1`) | No | `corporate-edge` |
+| **5** | High Availability Router (2× PA-200 HA / VRRP) | `lan0` (Static + VIP)* | `mgmt0` (MGT) | `lan1`, `lan2`, `lan3` (VIP `.1`) | No | `corporate-edge` |
 | **6** | WAN Redundancy Router (Multi-WAN `mwan3`) | `lan0` + `lan1` (Static or DHCP) | — | `lan2`, `lan3`, `mgmt0` | No | `corporate-smb` |
-| **7** | HA + WAN Redundancy Router (`Keepalived` + `mwan3`) | `lan0` + `lan1` (Static + VIPs)* | `lan2` | `lan3`, `mgmt0` (VIP `.1`) | No | `corporate-edge` |
+| **7** | HA + WAN Redundancy Router (`Keepalived` + `mwan3`) | `lan0` + `lan1` (Static + VIPs)* | `mgmt0` (MGT) | `lan2`, `lan3` (VIP `.1`) | No | `corporate-edge` |
 
 > **Important Technical Notes:**
 > - **Web Access on Port 80 (`br-lan`):** All scenarios allow LuCI access **only from `br-lan`** (HTTP port `80` and HTTPS port `443`) and **block inbound WAN access**. Setting `uhttpd.main.redirect_https='0'` ensures `http://192.168.10.1` responds directly on port `80` without forcing a redirect to `443`.
@@ -374,8 +374,8 @@ uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttp
 > **Static vs. Dynamic WAN Note:** For 2-node HA with `Keepalived`/VRRP, a **Static WAN IP** (e.g. a `/29` subnet with a shared VRRP VIP) is recommended for clean failover. On the LAN, both nodes share **VIP `192.168.10.1`** as the gateway and run **split-scope DHCP** (Primary `.100–.169`, Secondary `.170–.239`).
 
 - **WAN:** `lan0` (Static per-node IP + VRRP VIP `203.0.113.10/29`, Web UI blocked)
-- **Dedicated HA Link:** `lan1` (direct cable between both PA-200 units: `10.255.255.1/30` ↔ `10.255.255.2/30`)
-- **LAN (`br-lan`):** `lan2`, `lan3`, `mgmt0` — VIP `192.168.10.1/24` (physical IP `.2` on Primary, `.3` on Secondary)
+- **Dedicated HA Link:** `mgmt0` (**MGT** port, 100 Mbps — ideal for ~2 Kbps VRRP heartbeats, freeing all Gigabit ports for production: `10.255.255.1/30` ↔ `10.255.255.2/30`)
+- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3` (3× Gigabit ports) — VIP `192.168.10.1/24` (physical IP `.2` on Primary, `.3` on Secondary)
 
 > Set `NODE_ROLE="MASTER"` on the **Primary PA-200** and `NODE_ROLE="BACKUP"` on the **Secondary PA-200**:
 
@@ -408,11 +408,11 @@ else
   DHCP_LIMIT="70"
 fi
 
-# 1) Bridge br-lan: lan2, lan3, mgmt0
+# 1) Bridge br-lan: lan1, lan2, lan3 (3x Gigabit ports)
 BR_IDX="$(uci show network | sed -n "s/^network\.\(@device\[[0-9]*\]\)\.name='br-lan'$/\1/p" | head -n 1)"
 [ -n "$BR_IDX" ] || { uci add network device >/dev/null; BR_IDX="@device[-1]"; uci set network.${BR_IDX}.name='br-lan'; uci set network.${BR_IDX}.type='bridge'; }
 uci -q delete network.${BR_IDX}.ports
-for p in lan2 lan3 mgmt0; do uci add_list network.${BR_IDX}.ports="$p"; done
+for p in lan1 lan2 lan3; do uci add_list network.${BR_IDX}.ports="$p"; done
 uci -q delete network.mgmt
 uci -q delete network.wan2
 
@@ -433,9 +433,9 @@ uci set network.wan.gateway="$WAN_GW"
 uci -q delete network.wan.dns
 for d in $WAN_DNS; do uci add_list network.wan.dns="$d"; done
 
-# 4) Dedicated HA Link (lan1)
+# 4) Dedicated HA Link (mgmt0 / MGT port)
 uci set network.ha=interface
-uci set network.ha.device='lan1'
+uci set network.ha.device='mgmt0'
 uci set network.ha.proto='static'
 uci set network.ha.ipaddr="$HA_IP"
 uci set network.ha.netmask='255.255.255.252'
@@ -484,7 +484,7 @@ uci set firewall.allow_vrrp_wan.target='ACCEPT'
 
 uci set uhttpd.main.redirect_https='0'
 
-# 7) Keepalived (synchronized VRRP across LAN & WAN over dedicated lan1 link)
+# 7) Keepalived (synchronized VRRP across LAN & WAN over dedicated mgmt0 MGT link)
 cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
     router_id PA200_${NODE_ROLE}
@@ -514,7 +514,7 @@ vrrp_instance VI_LAN {
 
 vrrp_instance VI_WAN {
     state ${NODE_ROLE}
-    interface lan1
+    interface mgmt0
     unicast_src_ip ${HA_IP}
     unicast_peer {
         ${HA_PEER}
@@ -687,8 +687,8 @@ uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3
 
 - **Primary WAN:** `lan0` (`wan`, metric `10`, Static per-node IP + VRRP VIP)
 - **Secondary WAN:** `lan1` (`wan2`, metric `20`, Static per-node IP + VRRP VIP)
-- **Dedicated HA Link:** `lan2` (direct cable between both PA-200 units: `10.255.255.1/30` ↔ `10.255.255.2/30`)
-- **LAN (`br-lan`):** `lan3`, `mgmt0` — VIP `192.168.10.1/24` (physical IP `.2` on Primary, `.3` on Secondary, split-scope DHCP)
+- **Dedicated HA Link:** `mgmt0` (**MGT** port, 100 Mbps — frees `lan2` & `lan3` Gigabit ports for LAN: `10.255.255.1/30` ↔ `10.255.255.2/30`)
+- **LAN (`br-lan`):** `lan2`, `lan3` (2× Gigabit ports) — VIP `192.168.10.1/24` (physical IP `.2` on Primary, `.3` on Secondary, split-scope DHCP)
 
 > Set `NODE_ROLE="MASTER"` on the **Primary PA-200** and `NODE_ROLE="BACKUP"` on the **Secondary PA-200**:
 
@@ -721,11 +721,11 @@ else
   DHCP_LIMIT="70"
 fi
 
-# 1) Bridge br-lan: lan3, mgmt0
+# 1) Bridge br-lan: lan2, lan3 (2x Gigabit ports)
 BR_IDX="$(uci show network | sed -n "s/^network\.\(@device\[[0-9]*\]\)\.name='br-lan'$/\1/p" | head -n 1)"
 [ -n "$BR_IDX" ] || { uci add network device >/dev/null; BR_IDX="@device[-1]"; uci set network.${BR_IDX}.name='br-lan'; uci set network.${BR_IDX}.type='bridge'; }
 uci -q delete network.${BR_IDX}.ports
-for p in lan3 mgmt0; do uci add_list network.${BR_IDX}.ports="$p"; done
+for p in lan2 lan3; do uci add_list network.${BR_IDX}.ports="$p"; done
 uci -q delete network.mgmt
 
 # 2) LAN Interface (physical node IP; clients use VIP 192.168.10.1)
@@ -756,9 +756,9 @@ uci set network.wan2.gateway="$WAN2_GW"
 uci set network.wan2.metric='20'
 uci add_list network.wan2.dns="$WAN2_DNS"
 
-# 4) Dedicated HA Link (lan2)
+# 4) Dedicated HA Link (mgmt0 / MGT port)
 uci set network.ha=interface
-uci set network.ha.device='lan2'
+uci set network.ha.device='mgmt0'
 uci set network.ha.proto='static'
 uci set network.ha.ipaddr="$HA_IP"
 uci set network.ha.netmask='255.255.255.252'
@@ -847,7 +847,7 @@ uci set mwan3.default_rule_v4.dest_ip='0.0.0.0/0'
 uci set mwan3.default_rule_v4.family='ipv4'
 uci set mwan3.default_rule_v4.use_policy='wan_failover'
 
-# 8) Keepalived (synchronized VRRP across LAN, WAN1 & WAN2 over dedicated lan2 link)
+# 8) Keepalived (synchronized VRRP across LAN, WAN1 & WAN2 over dedicated mgmt0 MGT link)
 cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
     router_id PA200_${NODE_ROLE}
@@ -878,7 +878,7 @@ vrrp_instance VI_LAN {
 
 vrrp_instance VI_WAN1 {
     state ${NODE_ROLE}
-    interface lan2
+    interface mgmt0
     unicast_src_ip ${HA_IP}
     unicast_peer {
         ${HA_PEER}
@@ -897,7 +897,7 @@ vrrp_instance VI_WAN1 {
 
 vrrp_instance VI_WAN2 {
     state ${NODE_ROLE}
-    interface lan2
+    interface mgmt0
     unicast_src_ip ${HA_IP}
     unicast_peer {
         ${HA_PEER}
