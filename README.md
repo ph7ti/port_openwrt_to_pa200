@@ -123,7 +123,7 @@ sudo make flash DEV=/dev/sdX
 | [User Guide (English)](docs/en/GUIDE.md) | Step-by-step tutorial from opening the chassis to first boot, LuCI, SSH & reverting |
 | [Guia de Uso (Português)](docs/pt/GUIA.md) | Tutorial passo a passo completo em português (abertura do chassi até o primeiro uso) |
 | [Guía de Uso (Español)](docs/es/GUIA.md) | Tutorial paso a paso completo en español (apertura del chasis hasta el primer uso) |
-| [Initial Config Scenarios (7 Ready Templates)](docs/INITIAL_CONFIG_SCENARIOS.md) | Copy-paste UCI templates for Router + Wi-Fi, Static/DHCP WAN, Multi-WAN (`mwan3`), and 2× PA-200 HA (`Keepalived` VRRP) |
+| [Initial Config Scenarios (EN)](docs/INITIAL_CONFIG_SCENARIOS.md) · [PT](docs/pt/INITIAL_CONFIG_SCENARIOS.md) · [ES](docs/es/INITIAL_CONFIG_SCENARIOS.md) | 7 copy-paste UCI templates for Router + Wi-Fi, Static/DHCP WAN, Multi-WAN (`mwan3`), and 2× PA-200 HA (`Keepalived` VRRP) |
 | [No-Disassembly TFTP + USB Install (v4.2)](docs/USB_AND_TFTP_INSTALL_V4_2.md) | Install OpenWrt without opening the chassis (`pa200-tftp-installer.elf`), PAN-OS backup/restore & USB Auto-Provisioner |
 | [Native LuCI Dashboard v4.2](docs/PA200_LUCI_V4.md) | Native `luci-app-pa200` web UI (`MaterialDark`, Load Balancer, USB Provisioner, Dual-Fan, CPLD LEDs & NGFW/SOC telemetry) |
 | [Enterprise Firewall v3.0 / v3.1](docs/ENTERPRISE_FIREWALL_V3.md) | Complete security stack (`Snort 3`, `CrowdSec`, `Netifyd`, `banIP`, `Adblock`, `DoH`, `Unbound`, `FRR`, `strongSwan`, `pa200-status`) |

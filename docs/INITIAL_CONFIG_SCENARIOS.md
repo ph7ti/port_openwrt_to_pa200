@@ -1,53 +1,55 @@
-# Cenários de Configuração Inicial — Palo Alto PA-200 (OpenWrt 24.10)
+# Initial Configuration Scenarios — Palo Alto PA-200 (OpenWrt 24.10)
 
-> [Voltar ao README](../README.md) | [Guia de Uso (Português)](pt/GUIA.md) | [User Guide (English)](en/GUIDE.md)
+> **Languages / Idiomas:** **English** | [Português](pt/INITIAL_CONFIG_SCENARIOS.md) | [Español](es/INITIAL_CONFIG_SCENARIOS.md)
+>
+> [Back to README](../README.md) | [User Guide (English)](en/GUIDE.md) | [Guia de Uso (Português)](pt/GUIA.md)
 
-Este guia traz **7 cenários prontos de configuração inicial** via CLI (`uci`) para novas instalações do OpenWrt no **Palo Alto Networks PA-200**, cobrindo desde roteador doméstico/escritório com ou sem Wi-Fi até **Redundância de WAN (`mwan3`)** e **Alta Disponibilidade (`Keepalived` / VRRP)** entre dois PA-200.
+This guide provides **7 ready-to-use initial configuration scenarios** via CLI (`uci`) for fresh OpenWrt installations on the **Palo Alto Networks PA-200**, covering everything from a home/office router with or without Wi-Fi up to **WAN Redundancy (`mwan3`)** and **High Availability (`Keepalived` / VRRP)** across two PA-200 units.
 
 ---
 
-## Mapeamento das Portas Físicas do PA-200
+## PA-200 Physical Port Mapping
 
-| Porta no Painel Frontal | Interface Linux (OpenWrt) | Chip / Velocidade |
+| Front-Panel Port | Linux Interface (OpenWrt) | Chip / Speed |
 | :--- | :--- | :--- |
 | **MGT** | `mgmt0` | Broadcom BCM5241 (10/100 Mbps) |
-| **Porta 1** | `lan0` | Marvell 88E1240 (10/100/1000 Mbps) |
-| **Porta 2** | `lan1` | Marvell 88E1240 (10/100/1000 Mbps) |
-| **Porta 3** | `lan2` | Marvell 88E1240 (10/100/1000 Mbps) |
-| **Porta 4** | `lan3` | Marvell 88E1240 (10/100/1000 Mbps) |
-| **Mini-PCIe Interna** | `radio0` (Wi-Fi opcional) | Slot interno `PCIe Port 0` (`ath9k` / `ath10k` / `mt76x2` / `iwlwifi`) |
+| **Port 1** | `lan0` | Marvell 88E1240 (10/100/1000 Mbps) |
+| **Port 2** | `lan1` | Marvell 88E1240 (10/100/1000 Mbps) |
+| **Port 3** | `lan2` | Marvell 88E1240 (10/100/1000 Mbps) |
+| **Port 4** | `lan3` | Marvell 88E1240 (10/100/1000 Mbps) |
+| **Internal Mini-PCIe** | `radio0` (optional Wi-Fi) | Internal `PCIe Port 0` slot (`ath9k` / `ath10k` / `mt76x2` / `iwlwifi`) |
 
 ---
 
-## Resumo dos Cenários
+## Scenarios Overview
 
-| # | Cenário | WAN | HA | LAN (`192.168.10.0/24`) | Wi-Fi | Perfil Recomendado |
+| # | Scenario | WAN | HA | LAN (`192.168.10.0/24`) | Wi-Fi | Recommended Profile |
 | :-: | :--- | :--- | :--- | :--- | :-: | :--- |
-| **1** | Roteador normal com Wi-Fi (WAN Estática) | `lan0` (Estático) | — | `lan1`, `lan2`, `lan3`, `mgmt0`, `radio0` | Sim | `home` / `homelab` |
-| **2** | Roteador normal com Wi-Fi (WAN DHCP) | `lan0` (DHCP) | — | `lan1`, `lan2`, `lan3`, `mgmt0`, `radio0` | Sim | `home` / `homelab` |
-| **3** | Roteador normal sem Wi-Fi (WAN Estática) | `lan0` (Estático) | — | `lan1`, `lan2`, `lan3`, `mgmt0` | Não | `home` / `homelab` |
-| **4** | Roteador normal sem Wi-Fi (WAN DHCP) | `lan0` (DHCP) | — | `lan1`, `lan2`, `lan3`, `mgmt0` | Não | `home` / `homelab` |
-| **5** | Roteador com HA (2× PA-200) | `lan0` (Estático + VIP)* | `lan1` | `lan2`, `lan3`, `mgmt0` (VIP `.1`) | Não | `corporate-edge` |
-| **6** | Roteador com Redundância de WAN (Multi-WAN) | `lan0` + `lan1` (Estático ou DHCP) | — | `lan2`, `lan3`, `mgmt0` | Não | `corporate-smb` |
-| **7** | Roteador com HA + Redundância de WAN | `lan0` + `lan1` (Estático + VIPs)* | `lan2` | `lan3`, `mgmt0` (VIP `.1`) | Não | `corporate-edge` |
+| **1** | Standard Router with Wi-Fi (Static WAN IP) | `lan0` (Static) | — | `lan1`, `lan2`, `lan3`, `mgmt0`, `radio0` | Yes | `home` / `homelab` |
+| **2** | Standard Router with Wi-Fi (Dynamic DHCP WAN) | `lan0` (DHCP) | — | `lan1`, `lan2`, `lan3`, `mgmt0`, `radio0` | Yes | `home` / `homelab` |
+| **3** | Standard Router without Wi-Fi (Static WAN IP) | `lan0` (Static) | — | `lan1`, `lan2`, `lan3`, `mgmt0` | No | `home` / `homelab` |
+| **4** | Standard Router without Wi-Fi (Dynamic DHCP WAN) | `lan0` (DHCP) | — | `lan1`, `lan2`, `lan3`, `mgmt0` | No | `home` / `homelab` |
+| **5** | High Availability Router (2× PA-200 HA / VRRP) | `lan0` (Static + VIP)* | `lan1` | `lan2`, `lan3`, `mgmt0` (VIP `.1`) | No | `corporate-edge` |
+| **6** | WAN Redundancy Router (Multi-WAN `mwan3`) | `lan0` + `lan1` (Static or DHCP) | — | `lan2`, `lan3`, `mgmt0` | No | `corporate-smb` |
+| **7** | HA + WAN Redundancy Router (`Keepalived` + `mwan3`) | `lan0` + `lan1` (Static + VIPs)* | `lan2` | `lan3`, `mgmt0` (VIP `.1`) | No | `corporate-edge` |
 
-> **Observações Técnicas Importantes:**
-> - **Acesso Web na porta 80 (`br-lan`):** Todos os cenários mantêm o acesso à interface LuCI liberado **apenas na `br-lan`** (porta `80` HTTP e `443` HTTPS) e **bloqueado na WAN**. O parâmetro `uhttpd.main.redirect_https='0'` é aplicado para que `http://192.168.10.1` responda diretamente na porta `80` sem forçar redirecionamento para `443`.
-> - **Alteração de IP da LAN (`192.168.1.1` → `192.168.10.1`):** Ao executar o comando pela rede, sua sessão SSH atual será desconectada quando a rede reiniciar. Reconecte usando **`http://192.168.10.1`** ou **`ssh root@192.168.10.1`** (ou configure via console serial `9600 8-N-1`).
-> - **Wi-Fi (Cenários 1 e 2):** O PA-200 não possui placa Wi-Fi de fábrica; é necessário ter uma placa Mini-PCIe compatível instalada. Placas Intel (`iwlwifi`, ex.: Centrino 6205) operam como Access Point em **2.4 GHz** (`band='2g'`). **Altere a senha padrão `ph7ti@change-me` imediatamente após o primeiro acesso.**
-> - **HA / VRRP (Cenários 5 e 7):** Em Alta Disponibilidade, **IP estático na WAN** (com bloco `/29` ou rede dedicada entre modem/roteador de borda e os dois PA-200) é obrigatório para failover transparente via VIP VRRP — DHCP puro de ISP residencial não permite compartilhar o mesmo lease entre dois firewalls. Da mesma forma, na LAN `192.168.10.0/24` é obrigatório usar **IPs físicos distintos** (`.2` no Primário e `.3` no Secundário), **VIP `.1`** como gateway e **DHCP split-scope** para evitar colisão de IPs.
+> **Important Technical Notes:**
+> - **Web Access on Port 80 (`br-lan`):** All scenarios allow LuCI access **only from `br-lan`** (HTTP port `80` and HTTPS port `443`) and **block inbound WAN access**. Setting `uhttpd.main.redirect_https='0'` ensures `http://192.168.10.1` responds directly on port `80` without forcing a redirect to `443`.
+> - **LAN Subnet Change (`192.168.1.1` → `192.168.10.1`):** When running over SSH, your session will disconnect as the network restarts. Reconnect via **`http://192.168.10.1`** or **`ssh root@192.168.10.1`** (or apply via the `9600 8-N-1` serial console).
+> - **Wi-Fi (Scenarios 1 & 2):** The PA-200 does not ship with a stock Wi-Fi card; a compatible Mini-PCIe card must be installed internally. Intel cards (`iwlwifi`, e.g., Centrino 6205) operate as an Access Point on **2.4 GHz** (`band='2g'`). **Change the default password `ph7ti@change-me` immediately after initial setup.**
+> - **HA / VRRP (Scenarios 5 & 7):** For High Availability, a **Static WAN IP** (such as a `/29` block or dedicated edge subnet with a shared VRRP VIP) is required for seamless failover — raw residential ISP DHCP cannot share a single lease across two firewalls. On the `192.168.10.0/24` LAN, each node uses its own physical IP (`.2` Primary, `.3` Secondary), shares **VIP `.1`** as the gateway, and runs **split-scope DHCP** to prevent IP collisions.
 
 ---
 
-## Cenário 1: Roteador Normal com Wi-Fi — IP Estático na WAN
+## Scenario 1: Standard Router with Wi-Fi — Static WAN IP
 
-- **WAN:** `lan0` (IP estático, acesso Web bloqueado)
-- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` + Wi-Fi (`PA-200`) — `192.168.10.1/24` (DHCP Server + gateway para WAN + HTTP porta 80)
+- **WAN:** `lan0` (Static IP, Web UI blocked)
+- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` + Wi-Fi (`PA-200`) — `192.168.10.1/24` (DHCP Server + WAN gateway + HTTP port 80)
 
-> Edite as 4 variáveis de WAN no topo antes de colar no terminal:
+> Adjust the 4 WAN variables at the top before pasting into the terminal:
 
 ```sh
-# === AJUSTE OS DADOS DA SUA WAN ESTÁTICA ===
+# === SET YOUR STATIC WAN PARAMETERS ===
 WAN_IP="203.0.113.10"
 WAN_MASK="255.255.255.248"
 WAN_GW="203.0.113.9"
@@ -62,14 +64,14 @@ uci -q delete network.mgmt
 uci -q delete network.wan2
 uci -q delete network.ha
 
-# 2) Interface LAN (192.168.10.0/24)
+# 2) LAN Interface (192.168.10.0/24)
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr='192.168.10.1'
 uci set network.lan.netmask='255.255.255.0'
 
-# 3) Interface WAN (lan0 - IP Estático)
+# 3) WAN Interface (lan0 - Static IP)
 uci set network.wan=interface
 uci set network.wan.device='lan0'
 uci set network.wan.proto='static'
@@ -79,7 +81,7 @@ uci set network.wan.gateway="$WAN_GW"
 uci -q delete network.wan.dns
 for d in $WAN_DNS; do uci add_list network.wan.dns="$d"; done
 
-# 4) DHCP Server na LAN (192.168.10.100 - 192.168.10.249)
+# 4) LAN DHCP Server (192.168.10.100 - 192.168.10.249)
 uci set dhcp.lan=dhcp
 uci set dhcp.lan.interface='lan'
 uci set dhcp.lan.start='100'
@@ -88,12 +90,12 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Wi-Fi na br-lan (SSID: PA-200)
+# 5) Wi-Fi on br-lan (SSID: PA-200)
 [ -f /etc/config/wireless ] || wifi config
 uci set wireless.radio0.disabled='0'
 uci set wireless.radio0.band='2g'
 uci set wireless.radio0.channel='auto'
-uci set wireless.radio0.country='BR'
+uci set wireless.radio0.country='US'
 uci set wireless.default_radio0=wifi-iface
 uci set wireless.default_radio0.device='radio0'
 uci set wireless.default_radio0.network='lan'
@@ -103,7 +105,7 @@ uci set wireless.default_radio0.encryption='psk2'
 uci set wireless.default_radio0.key='ph7ti@change-me'
 uci set wireless.default_radio0.disabled='0'
 
-# 6) Firewall: LAN -> WAN com NAT, bloqueio total de entrada na WAN
+# 6) Firewall: LAN -> WAN NAT, block inbound WAN access
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
 WAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -n 1)"
 uci set firewall.${LAN_Z}.input='ACCEPT'
@@ -121,7 +123,7 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
-# 7) Salvar e aplicar
+# 7) Save and apply
 uci commit network && uci commit dhcp && uci commit wireless && uci commit firewall && uci commit uhttpd
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
@@ -132,10 +134,10 @@ wifi reload
 
 ---
 
-## Cenário 2: Roteador Normal com Wi-Fi — IP Dinâmico (DHCP) na WAN
+## Scenario 2: Standard Router with Wi-Fi — Dynamic (DHCP) WAN IP
 
-- **WAN:** `lan0` (DHCP, acesso Web bloqueado)
-- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` + Wi-Fi (`PA-200`) — `192.168.10.1/24` (DHCP Server + gateway para WAN + HTTP porta 80)
+- **WAN:** `lan0` (DHCP, Web UI blocked)
+- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` + Wi-Fi (`PA-200`) — `192.168.10.1/24` (DHCP Server + WAN gateway + HTTP port 80)
 
 ```sh
 # 1) Bridge br-lan: lan1, lan2, lan3, mgmt0
@@ -147,20 +149,20 @@ uci -q delete network.mgmt
 uci -q delete network.wan2
 uci -q delete network.ha
 
-# 2) Interface LAN (192.168.10.0/24)
+# 2) LAN Interface (192.168.10.0/24)
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr='192.168.10.1'
 uci set network.lan.netmask='255.255.255.0'
 
-# 3) Interface WAN (lan0 - DHCP)
+# 3) WAN Interface (lan0 - DHCP)
 uci -q delete network.wan
 uci set network.wan=interface
 uci set network.wan.device='lan0'
 uci set network.wan.proto='dhcp'
 
-# 4) DHCP Server na LAN (192.168.10.100 - 192.168.10.249)
+# 4) LAN DHCP Server (192.168.10.100 - 192.168.10.249)
 uci set dhcp.lan=dhcp
 uci set dhcp.lan.interface='lan'
 uci set dhcp.lan.start='100'
@@ -169,12 +171,12 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Wi-Fi na br-lan (SSID: PA-200)
+# 5) Wi-Fi on br-lan (SSID: PA-200)
 [ -f /etc/config/wireless ] || wifi config
 uci set wireless.radio0.disabled='0'
 uci set wireless.radio0.band='2g'
 uci set wireless.radio0.channel='auto'
-uci set wireless.radio0.country='BR'
+uci set wireless.radio0.country='US'
 uci set wireless.default_radio0=wifi-iface
 uci set wireless.default_radio0.device='radio0'
 uci set wireless.default_radio0.network='lan'
@@ -184,7 +186,7 @@ uci set wireless.default_radio0.encryption='psk2'
 uci set wireless.default_radio0.key='ph7ti@change-me'
 uci set wireless.default_radio0.disabled='0'
 
-# 6) Firewall: LAN -> WAN com NAT, bloqueio total de entrada na WAN
+# 6) Firewall: LAN -> WAN NAT, block inbound WAN access
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
 WAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -n 1)"
 uci set firewall.${LAN_Z}.input='ACCEPT'
@@ -202,7 +204,7 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
-# 7) Salvar e aplicar
+# 7) Save and apply
 uci commit network && uci commit dhcp && uci commit wireless && uci commit firewall && uci commit uhttpd
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
@@ -213,14 +215,14 @@ wifi reload
 
 ---
 
-## Cenário 3: Roteador Normal sem Wi-Fi — IP Estático na WAN
+## Scenario 3: Standard Router without Wi-Fi — Static WAN IP
 
-- **WAN:** `lan0` (IP estático, acesso Web bloqueado)
-- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` — `192.168.10.1/24` (DHCP Server + gateway para WAN + HTTP porta 80)
-- **Wi-Fi:** desabilitado (se houver placa instalada)
+- **WAN:** `lan0` (Static IP, Web UI blocked)
+- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` — `192.168.10.1/24` (DHCP Server + WAN gateway + HTTP port 80)
+- **Wi-Fi:** disabled (if a card is installed)
 
 ```sh
-# === AJUSTE OS DADOS DA SUA WAN ESTÁTICA ===
+# === SET YOUR STATIC WAN PARAMETERS ===
 WAN_IP="203.0.113.10"
 WAN_MASK="255.255.255.248"
 WAN_GW="203.0.113.9"
@@ -235,14 +237,14 @@ uci -q delete network.mgmt
 uci -q delete network.wan2
 uci -q delete network.ha
 
-# 2) Interface LAN (192.168.10.0/24)
+# 2) LAN Interface (192.168.10.0/24)
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr='192.168.10.1'
 uci set network.lan.netmask='255.255.255.0'
 
-# 3) Interface WAN (lan0 - IP Estático)
+# 3) WAN Interface (lan0 - Static IP)
 uci set network.wan=interface
 uci set network.wan.device='lan0'
 uci set network.wan.proto='static'
@@ -252,7 +254,7 @@ uci set network.wan.gateway="$WAN_GW"
 uci -q delete network.wan.dns
 for d in $WAN_DNS; do uci add_list network.wan.dns="$d"; done
 
-# 4) DHCP Server na LAN (192.168.10.100 - 192.168.10.249)
+# 4) LAN DHCP Server (192.168.10.100 - 192.168.10.249)
 uci set dhcp.lan=dhcp
 uci set dhcp.lan.interface='lan'
 uci set dhcp.lan.start='100'
@@ -261,13 +263,13 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Desabilitar Wi-Fi (caso exista placa instalada)
+# 5) Disable Wi-Fi (if installed)
 if uci -q get wireless.radio0 >/dev/null; then
   uci set wireless.radio0.disabled='1'
   uci commit wireless
 fi
 
-# 6) Firewall: LAN -> WAN com NAT, bloqueio total de entrada na WAN
+# 6) Firewall: LAN -> WAN NAT, block inbound WAN access
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
 WAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -n 1)"
 uci set firewall.${LAN_Z}.input='ACCEPT'
@@ -285,7 +287,7 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
-# 7) Salvar e aplicar
+# 7) Save and apply
 uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
@@ -295,11 +297,11 @@ uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttp
 
 ---
 
-## Cenário 4: Roteador Normal sem Wi-Fi — IP Dinâmico (DHCP) na WAN
+## Scenario 4: Standard Router without Wi-Fi — Dynamic (DHCP) WAN IP
 
-- **WAN:** `lan0` (DHCP, acesso Web bloqueado)
-- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` — `192.168.10.1/24` (DHCP Server + gateway para WAN + HTTP porta 80)
-- **Wi-Fi:** desabilitado
+- **WAN:** `lan0` (DHCP, Web UI blocked)
+- **LAN (`br-lan`):** `lan1`, `lan2`, `lan3`, `mgmt0` — `192.168.10.1/24` (DHCP Server + WAN gateway + HTTP port 80)
+- **Wi-Fi:** disabled
 
 ```sh
 # 1) Bridge br-lan: lan1, lan2, lan3, mgmt0
@@ -311,20 +313,20 @@ uci -q delete network.mgmt
 uci -q delete network.wan2
 uci -q delete network.ha
 
-# 2) Interface LAN (192.168.10.0/24)
+# 2) LAN Interface (192.168.10.0/24)
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr='192.168.10.1'
 uci set network.lan.netmask='255.255.255.0'
 
-# 3) Interface WAN (lan0 - DHCP)
+# 3) WAN Interface (lan0 - DHCP)
 uci -q delete network.wan
 uci set network.wan=interface
 uci set network.wan.device='lan0'
 uci set network.wan.proto='dhcp'
 
-# 4) DHCP Server na LAN (192.168.10.100 - 192.168.10.249)
+# 4) LAN DHCP Server (192.168.10.100 - 192.168.10.249)
 uci set dhcp.lan=dhcp
 uci set dhcp.lan.interface='lan'
 uci set dhcp.lan.start='100'
@@ -333,13 +335,13 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Desabilitar Wi-Fi (caso exista placa instalada)
+# 5) Disable Wi-Fi (if installed)
 if uci -q get wireless.radio0 >/dev/null; then
   uci set wireless.radio0.disabled='1'
   uci commit wireless
 fi
 
-# 6) Firewall: LAN -> WAN com NAT, bloqueio total de entrada na WAN
+# 6) Firewall: LAN -> WAN NAT, block inbound WAN access
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
 WAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -n 1)"
 uci set firewall.${LAN_Z}.input='ACCEPT'
@@ -357,7 +359,7 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
-# 7) Salvar e aplicar
+# 7) Save and apply
 uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
@@ -367,21 +369,21 @@ uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttp
 
 ---
 
-## Cenário 5: Roteador com Alta Disponibilidade (HA / VRRP) — IP Estático na WAN
+## Scenario 5: High Availability Router (2× PA-200 HA / VRRP) — Static WAN IP
 
-> **Nota sobre WAN Estática vs Dinâmica:** Em HA com dois PA-200 (`Keepalived` / VRRP), **IP estático na WAN** (com bloco `/29` ou sub-rede dedicada com VIP VRRP) é o padrão recomendado para failover sem queda de sessão. Na LAN, ambos os nós compartilham o **VIP `192.168.10.1`** como gateway e usam **DHCP split-scope** (Primário `.100–.169`, Secundário `.170–.239`).
+> **Static vs. Dynamic WAN Note:** For 2-node HA with `Keepalived`/VRRP, a **Static WAN IP** (e.g. a `/29` subnet with a shared VRRP VIP) is recommended for clean failover. On the LAN, both nodes share **VIP `192.168.10.1`** as the gateway and run **split-scope DHCP** (Primary `.100–.169`, Secondary `.170–.239`).
 
-- **WAN:** `lan0` (IP estático por nó + VIP VRRP `203.0.113.10/29`, acesso Web bloqueado)
-- **Porta de HA dedicada:** `lan1` (cabo direto entre os dois PA-200: `10.255.255.1/30` ↔ `10.255.255.2/30`)
-- **LAN (`br-lan`):** `lan2`, `lan3`, `mgmt0` — VIP `192.168.10.1/24` (IP físico `.2` no Primário, `.3` no Secundário)
+- **WAN:** `lan0` (Static per-node IP + VRRP VIP `203.0.113.10/29`, Web UI blocked)
+- **Dedicated HA Link:** `lan1` (direct cable between both PA-200 units: `10.255.255.1/30` ↔ `10.255.255.2/30`)
+- **LAN (`br-lan`):** `lan2`, `lan3`, `mgmt0` — VIP `192.168.10.1/24` (physical IP `.2` on Primary, `.3` on Secondary)
 
-> Defina `NODE_ROLE="MASTER"` no **PA-200 Primário** e `NODE_ROLE="BACKUP"` no **PA-200 Secundário**:
+> Set `NODE_ROLE="MASTER"` on the **Primary PA-200** and `NODE_ROLE="BACKUP"` on the **Secondary PA-200**:
 
 ```sh
-# === SELECIONE O PAPEL DESTE PA-200: "MASTER" (Primário) ou "BACKUP" (Secundário) ===
+# === SELECT THIS NODE'S ROLE: "MASTER" (Primary) or "BACKUP" (Secondary) ===
 NODE_ROLE="MASTER"
 
-# === AJUSTE OS DADOS DA SUA WAN ESTÁTICA (bloco /29 de exemplo) ===
+# === SET YOUR STATIC WAN PARAMETERS (example /29 block) ===
 WAN_VIP="203.0.113.10/29"
 WAN_MASK="255.255.255.248"
 WAN_GW="203.0.113.9"
@@ -414,14 +416,14 @@ for p in lan2 lan3 mgmt0; do uci add_list network.${BR_IDX}.ports="$p"; done
 uci -q delete network.mgmt
 uci -q delete network.wan2
 
-# 2) Interface LAN (IP físico do nó; gateway dos clientes será o VIP 192.168.10.1)
+# 2) LAN Interface (physical node IP; clients use VIP 192.168.10.1 as gateway)
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr="$LAN_IP"
 uci set network.lan.netmask='255.255.255.0'
 
-# 3) Interface WAN (lan0 - IP Estático do nó)
+# 3) WAN Interface (lan0 - per-node Static IP)
 uci set network.wan=interface
 uci set network.wan.device='lan0'
 uci set network.wan.proto='static'
@@ -431,14 +433,14 @@ uci set network.wan.gateway="$WAN_GW"
 uci -q delete network.wan.dns
 for d in $WAN_DNS; do uci add_list network.wan.dns="$d"; done
 
-# 4) Porta dedicada de HA (lan1)
+# 4) Dedicated HA Link (lan1)
 uci set network.ha=interface
 uci set network.ha.device='lan1'
 uci set network.ha.proto='static'
 uci set network.ha.ipaddr="$HA_IP"
 uci set network.ha.netmask='255.255.255.252'
 
-# 5) DHCP Server Split-Scope anunciando VIP 192.168.10.1 como Gateway e DNS
+# 5) Split-Scope DHCP Server advertising VIP 192.168.10.1 as Gateway & DNS
 uci set dhcp.lan=dhcp
 uci set dhcp.lan.interface='lan'
 uci set dhcp.lan.start="$DHCP_START"
@@ -449,7 +451,7 @@ uci -q delete dhcp.lan.dhcp_option
 uci add_list dhcp.lan.dhcp_option='3,192.168.10.1'
 uci add_list dhcp.lan.dhcp_option='6,192.168.10.1'
 
-# 6) Firewall: LAN -> WAN, Zona HA dedicada e protocolo VRRP (IP proto 112)
+# 6) Firewall: LAN -> WAN, dedicated HA zone, and VRRP (IP proto 112)
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
 WAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -n 1)"
 uci set firewall.${LAN_Z}.input='ACCEPT'
@@ -482,7 +484,7 @@ uci set firewall.allow_vrrp_wan.target='ACCEPT'
 
 uci set uhttpd.main.redirect_https='0'
 
-# 7) Keepalived (VRRP sincronizado entre LAN e WAN sobre a porta dedicada lan1)
+# 7) Keepalived (synchronized VRRP across LAN & WAN over dedicated lan1 link)
 cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
     router_id PA200_${NODE_ROLE}
@@ -530,7 +532,7 @@ vrrp_instance VI_WAN {
 }
 EOF
 
-# 8) Salvar, habilitar Keepalived e aplicar
+# 8) Save, enable Keepalived, and apply
 uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd
 /etc/init.d/keepalived enable
 /etc/init.d/network restart
@@ -542,19 +544,19 @@ uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttp
 
 ---
 
-## Cenário 6: Roteador com Redundância de WAN (Multi-WAN `mwan3`)
+## Scenario 6: WAN Redundancy Router (Multi-WAN `mwan3`)
 
-- **WAN Primária:** `lan0` (`wan`, métrica `10`, acesso Web bloqueado)
-- **WAN Secundária:** `lan1` (`wan2`, métrica `20`, acesso Web bloqueado)
-- **LAN (`br-lan`):** `lan2`, `lan3`, `mgmt0` — `192.168.10.1/24` (DHCP Server + gateway Multi-WAN + HTTP porta 80)
+- **Primary WAN:** `lan0` (`wan`, metric `10`, Web UI blocked)
+- **Secondary WAN:** `lan1` (`wan2`, metric `20`, Web UI blocked)
+- **LAN (`br-lan`):** `lan2`, `lan3`, `mgmt0` — `192.168.10.1/24` (DHCP Server + Multi-WAN gateway + HTTP port 80)
 
-> Suporta **IP estático** (`WAN_MODE="static"`) ou **DHCP** (`WAN_MODE="dhcp"`). Basta ajustar `WAN_MODE` na primeira linha!
+> Supports both **Static IP** (`WAN_MODE="static"`) and **DHCP** (`WAN_MODE="dhcp"`). Change `WAN_MODE` on the first line as needed.
 
 ```sh
-# === ESCOLHA O MODO DAS WANS: "static" ou "dhcp" ===
+# === CHOOSE WAN MODE: "static" or "dhcp" ===
 WAN_MODE="static"
 
-# Preencha apenas se WAN_MODE="static"
+# Fill only when WAN_MODE="static"
 WAN1_IP="203.0.113.10"; WAN1_MASK="255.255.255.248"; WAN1_GW="203.0.113.9";  WAN1_DNS="1.1.1.1"
 WAN2_IP="198.51.100.10"; WAN2_MASK="255.255.255.248"; WAN2_GW="198.51.100.9"; WAN2_DNS="8.8.8.8"
 
@@ -566,14 +568,14 @@ for p in lan2 lan3 mgmt0; do uci add_list network.${BR_IDX}.ports="$p"; done
 uci -q delete network.mgmt
 uci -q delete network.ha
 
-# 2) Interface LAN (192.168.10.0/24)
+# 2) LAN Interface (192.168.10.0/24)
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr='192.168.10.1'
 uci set network.lan.netmask='255.255.255.0'
 
-# 3) WAN1 (lan0, métrica 10) e WAN2 (lan1, métrica 20)
+# 3) WAN1 (lan0, metric 10) and WAN2 (lan1, metric 20)
 uci -q delete network.wan
 uci -q delete network.wan2
 uci set network.wan=interface
@@ -600,7 +602,7 @@ else
   uci set network.wan2.proto='dhcp'
 fi
 
-# 4) DHCP Server na LAN (192.168.10.100 - 192.168.10.249)
+# 4) LAN DHCP Server (192.168.10.100 - 192.168.10.249)
 uci set dhcp.lan=dhcp
 uci set dhcp.lan.interface='lan'
 uci set dhcp.lan.start='100'
@@ -609,7 +611,7 @@ uci set dhcp.lan.leasetime='12h'
 uci set dhcp.lan.ignore='0'
 uci -q delete dhcp.lan.dhcp_option
 
-# 5) Firewall: wan + wan2 na zona wan com NAT, entrada bloqueada
+# 5) Firewall: wan + wan2 in wan zone with NAT, inbound blocked
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
 WAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -n 1)"
 uci set firewall.${LAN_Z}.input='ACCEPT'
@@ -628,7 +630,7 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
-# 6) Configurar mwan3 (Failover: wan primária -> wan2 backup; desabilita pbr para evitar conflito)
+# 6) Configure mwan3 (Failover: wan primary -> wan2 backup; disable conflicting pbr)
 /etc/init.d/pbr stop 2>/dev/null || true
 /etc/init.d/pbr disable 2>/dev/null || true
 
@@ -667,7 +669,7 @@ uci set mwan3.default_rule_v4.dest_ip='0.0.0.0/0'
 uci set mwan3.default_rule_v4.family='ipv4'
 uci set mwan3.default_rule_v4.use_policy='wan_failover'
 
-# 7) Salvar e aplicar
+# 7) Save and apply
 uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3 && uci commit uhttpd
 /etc/init.d/mwan3 enable
 /etc/init.d/network restart
@@ -677,24 +679,24 @@ uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3
 /etc/init.d/mwan3 restart
 ```
 
-> **Dica:** Para trocar de **Failover** para **Balanceamento de Carga (50/50)**, altere apenas `mwan3.wan2_m2_w3.metric='1'` (ou use a interface visual em **Appliance PA-200 → Balanceador de Carga**).
+> **Tip:** To switch from **Failover** to **50/50 Load Balancing**, simply change `mwan3.wan2_m2_w3.metric='1'` (or use **PA-200 Appliance → Load Balancer** in LuCI).
 
 ---
 
-## Cenário 7: Roteador com HA + Redundância de WAN (`Keepalived` + `mwan3`)
+## Scenario 7: HA + WAN Redundancy Router (`Keepalived` + `mwan3`)
 
-- **WAN Primária:** `lan0` (`wan`, métrica `10`, IP estático por nó + VIP VRRP)
-- **WAN Secundária:** `lan1` (`wan2`, métrica `20`, IP estático por nó + VIP VRRP)
-- **Porta de HA dedicada:** `lan2` (cabo direto entre os dois PA-200: `10.255.255.1/30` ↔ `10.255.255.2/30`)
-- **LAN (`br-lan`):** `lan3`, `mgmt0` — VIP `192.168.10.1/24` (IP físico `.2` no Primário, `.3` no Secundário, DHCP split-scope)
+- **Primary WAN:** `lan0` (`wan`, metric `10`, Static per-node IP + VRRP VIP)
+- **Secondary WAN:** `lan1` (`wan2`, metric `20`, Static per-node IP + VRRP VIP)
+- **Dedicated HA Link:** `lan2` (direct cable between both PA-200 units: `10.255.255.1/30` ↔ `10.255.255.2/30`)
+- **LAN (`br-lan`):** `lan3`, `mgmt0` — VIP `192.168.10.1/24` (physical IP `.2` on Primary, `.3` on Secondary, split-scope DHCP)
 
-> Defina `NODE_ROLE="MASTER"` no **PA-200 Primário** e `NODE_ROLE="BACKUP"` no **PA-200 Secundário**:
+> Set `NODE_ROLE="MASTER"` on the **Primary PA-200** and `NODE_ROLE="BACKUP"` on the **Secondary PA-200**:
 
 ```sh
-# === SELECIONE O PAPEL DESTE PA-200: "MASTER" (Primário) ou "BACKUP" (Secundário) ===
+# === SELECT THIS NODE'S ROLE: "MASTER" (Primary) or "BACKUP" (Secondary) ===
 NODE_ROLE="MASTER"
 
-# === AJUSTE OS DADOS DAS DUAS WANS ESTÁTICAS (blocos /29 de exemplo) ===
+# === SET YOUR STATIC WAN PARAMETERS (example /29 blocks) ===
 WAN1_VIP="203.0.113.10/29"; WAN1_MASK="255.255.255.248"; WAN1_GW="203.0.113.9";  WAN1_DNS="1.1.1.1"
 WAN2_VIP="198.51.100.10/29"; WAN2_MASK="255.255.255.248"; WAN2_GW="198.51.100.9"; WAN2_DNS="8.8.8.8"
 VRRP_PASS="pa200ha1"
@@ -726,14 +728,14 @@ uci -q delete network.${BR_IDX}.ports
 for p in lan3 mgmt0; do uci add_list network.${BR_IDX}.ports="$p"; done
 uci -q delete network.mgmt
 
-# 2) Interface LAN (IP físico do nó; clientes usam VIP 192.168.10.1)
+# 2) LAN Interface (physical node IP; clients use VIP 192.168.10.1)
 uci set network.lan=interface
 uci set network.lan.device='br-lan'
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr="$LAN_IP"
 uci set network.lan.netmask='255.255.255.0'
 
-# 3) WAN1 (lan0, métrica 10) e WAN2 (lan1, métrica 20)
+# 3) WAN1 (lan0, metric 10) and WAN2 (lan1, metric 20)
 uci -q delete network.wan
 uci -q delete network.wan2
 uci set network.wan=interface
@@ -754,14 +756,14 @@ uci set network.wan2.gateway="$WAN2_GW"
 uci set network.wan2.metric='20'
 uci add_list network.wan2.dns="$WAN2_DNS"
 
-# 4) Porta dedicada de HA (lan2)
+# 4) Dedicated HA Link (lan2)
 uci set network.ha=interface
 uci set network.ha.device='lan2'
 uci set network.ha.proto='static'
 uci set network.ha.ipaddr="$HA_IP"
 uci set network.ha.netmask='255.255.255.252'
 
-# 5) DHCP Server Split-Scope anunciando VIP 192.168.10.1 como Gateway e DNS
+# 5) Split-Scope DHCP Server advertising VIP 192.168.10.1 as Gateway & DNS
 uci set dhcp.lan=dhcp
 uci set dhcp.lan.interface='lan'
 uci set dhcp.lan.start="$DHCP_START"
@@ -772,7 +774,7 @@ uci -q delete dhcp.lan.dhcp_option
 uci add_list dhcp.lan.dhcp_option='3,192.168.10.1'
 uci add_list dhcp.lan.dhcp_option='6,192.168.10.1'
 
-# 6) Firewall: LAN -> WAN (wan + wan2), Zona HA e VRRP
+# 6) Firewall: LAN -> WAN (wan + wan2), HA zone, and VRRP
 LAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='lan'$/\1/p" | head -n 1)"
 WAN_Z="$(uci show firewall | sed -n "s/^firewall\.\(@zone\[[0-9]*\]\)\.name='wan'$/\1/p" | head -n 1)"
 uci set firewall.${LAN_Z}.input='ACCEPT'
@@ -806,7 +808,7 @@ uci set firewall.allow_vrrp_wan.target='ACCEPT'
 
 uci set uhttpd.main.redirect_https='0'
 
-# 7) mwan3 (Failover wan -> wan2; desabilita pbr para evitar conflito)
+# 7) mwan3 (Failover wan -> wan2; disable conflicting pbr)
 /etc/init.d/pbr stop 2>/dev/null || true
 /etc/init.d/pbr disable 2>/dev/null || true
 
@@ -845,7 +847,7 @@ uci set mwan3.default_rule_v4.dest_ip='0.0.0.0/0'
 uci set mwan3.default_rule_v4.family='ipv4'
 uci set mwan3.default_rule_v4.use_policy='wan_failover'
 
-# 8) Keepalived (VRRP sincronizado entre LAN, WAN1 e WAN2 sobre a porta dedicada lan2)
+# 8) Keepalived (synchronized VRRP across LAN, WAN1 & WAN2 over dedicated lan2 link)
 cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
     router_id PA200_${NODE_ROLE}
@@ -913,7 +915,7 @@ vrrp_instance VI_WAN2 {
 }
 EOF
 
-# 9) Salvar, habilitar serviços e aplicar
+# 9) Save, enable services, and apply
 uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3 && uci commit uhttpd
 /etc/init.d/mwan3 enable
 /etc/init.d/keepalived enable
@@ -927,17 +929,17 @@ uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3
 
 ---
 
-## Verificação Pós-Configuração
+## Post-Configuration Verification
 
 ```sh
-# Conferir IPs, bridges e rotas
+# Check IPs, bridges, and routes
 ip -br addr
 ip route
 
-# Conferir Multi-WAN (Cenários 6 e 7)
+# Check Multi-WAN (Scenarios 6 & 7)
 mwan3 status
 
-# Conferir HA / VRRP (Cenários 5 e 7)
+# Check HA / VRRP (Scenarios 5 & 7)
 ip addr show dev br-lan | grep 192.168.10.1
 logread | grep -i keepalived | tail -n 20
 ```
