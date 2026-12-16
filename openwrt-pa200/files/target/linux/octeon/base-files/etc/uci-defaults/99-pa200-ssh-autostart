@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Guarantee Dropbear SSH always starts on boot (even if br-lan has no link yet).
+# Access control is enforced cleanly by firewall4 zones (lan=ACCEPT, wan=REJECT).
+
+uci -q batch <<'EOF'
+set dropbear.@dropbear[0].enable='1'
+set dropbear.@dropbear[0].Port='22'
+set dropbear.@dropbear[0].PasswordAuth='on'
+set dropbear.@dropbear[0].RootPasswordAuth='on'
+delete dropbear.@dropbear[0].Interface
+commit dropbear
+EOF
+
+/etc/init.d/dropbear enable 2>/dev/null || true
+exit 0

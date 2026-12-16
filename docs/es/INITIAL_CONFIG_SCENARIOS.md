@@ -162,7 +162,8 @@ uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
 # Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
-uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].enable='1'
+uci -q delete dropbear.@dropbear[0].Interface
 uci set dropbear.@dropbear[0].Port='22'
 uci set dropbear.@dropbear[0].PasswordAuth='on'
 uci set dropbear.@dropbear[0].RootPasswordAuth='on'
@@ -289,7 +290,8 @@ uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
 # Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
-uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].enable='1'
+uci -q delete dropbear.@dropbear[0].Interface
 uci set dropbear.@dropbear[0].Port='22'
 uci set dropbear.@dropbear[0].PasswordAuth='on'
 uci set dropbear.@dropbear[0].RootPasswordAuth='on'
@@ -380,7 +382,8 @@ uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
 # Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
-uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].enable='1'
+uci -q delete dropbear.@dropbear[0].Interface
 uci set dropbear.@dropbear[0].Port='22'
 uci set dropbear.@dropbear[0].PasswordAuth='on'
 uci set dropbear.@dropbear[0].RootPasswordAuth='on'
@@ -460,7 +463,8 @@ uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
 # Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
-uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].enable='1'
+uci -q delete dropbear.@dropbear[0].Interface
 uci set dropbear.@dropbear[0].Port='22'
 uci set dropbear.@dropbear[0].PasswordAuth='on'
 uci set dropbear.@dropbear[0].RootPasswordAuth='on'
@@ -593,7 +597,8 @@ uci set firewall.allow_vrrp_wan.target='ACCEPT'
 uci set uhttpd.main.redirect_https='0'
 
 # Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
-uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].enable='1'
+uci -q delete dropbear.@dropbear[0].Interface
 uci set dropbear.@dropbear[0].Port='22'
 uci set dropbear.@dropbear[0].PasswordAuth='on'
 uci set dropbear.@dropbear[0].RootPasswordAuth='on'
@@ -747,7 +752,8 @@ uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
 # Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
-uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].enable='1'
+uci -q delete dropbear.@dropbear[0].Interface
 uci set dropbear.@dropbear[0].Port='22'
 uci set dropbear.@dropbear[0].PasswordAuth='on'
 uci set dropbear.@dropbear[0].RootPasswordAuth='on'
@@ -933,7 +939,8 @@ uci set firewall.allow_vrrp_wan.target='ACCEPT'
 uci set uhttpd.main.redirect_https='0'
 
 # Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
-uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].enable='1'
+uci -q delete dropbear.@dropbear[0].Interface
 uci set dropbear.@dropbear[0].Port='22'
 uci set dropbear.@dropbear[0].PasswordAuth='on'
 uci set dropbear.@dropbear[0].RootPasswordAuth='on'
