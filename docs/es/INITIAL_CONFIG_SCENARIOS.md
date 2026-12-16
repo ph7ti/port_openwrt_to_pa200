@@ -123,12 +123,20 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
+# Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
+uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].Port='22'
+uci set dropbear.@dropbear[0].PasswordAuth='on'
+uci set dropbear.@dropbear[0].RootPasswordAuth='on'
+
 # 7) Guardar y aplicar
-uci commit network && uci commit dhcp && uci commit wireless && uci commit firewall && uci commit uhttpd
+uci commit network && uci commit dhcp && uci commit wireless && uci commit firewall && uci commit uhttpd && uci commit dropbear
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
 /etc/init.d/firewall restart
 /etc/init.d/uhttpd restart
+/etc/init.d/dropbear enable
+/etc/init.d/dropbear restart
 wifi reload
 ```
 
@@ -204,12 +212,20 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
+# Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
+uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].Port='22'
+uci set dropbear.@dropbear[0].PasswordAuth='on'
+uci set dropbear.@dropbear[0].RootPasswordAuth='on'
+
 # 7) Guardar y aplicar
-uci commit network && uci commit dhcp && uci commit wireless && uci commit firewall && uci commit uhttpd
+uci commit network && uci commit dhcp && uci commit wireless && uci commit firewall && uci commit uhttpd && uci commit dropbear
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
 /etc/init.d/firewall restart
 /etc/init.d/uhttpd restart
+/etc/init.d/dropbear enable
+/etc/init.d/dropbear restart
 wifi reload
 ```
 
@@ -287,12 +303,20 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
+# Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
+uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].Port='22'
+uci set dropbear.@dropbear[0].PasswordAuth='on'
+uci set dropbear.@dropbear[0].RootPasswordAuth='on'
+
 # 7) Guardar y aplicar
-uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd
+uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd && uci commit dropbear
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
 /etc/init.d/firewall restart
 /etc/init.d/uhttpd restart
+/etc/init.d/dropbear enable
+/etc/init.d/dropbear restart
 ```
 
 ---
@@ -359,12 +383,20 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
+# Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
+uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].Port='22'
+uci set dropbear.@dropbear[0].PasswordAuth='on'
+uci set dropbear.@dropbear[0].RootPasswordAuth='on'
+
 # 7) Guardar y aplicar
-uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd
+uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd && uci commit dropbear
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
 /etc/init.d/firewall restart
 /etc/init.d/uhttpd restart
+/etc/init.d/dropbear enable
+/etc/init.d/dropbear restart
 ```
 
 ---
@@ -484,6 +516,12 @@ uci set firewall.allow_vrrp_wan.target='ACCEPT'
 
 uci set uhttpd.main.redirect_https='0'
 
+# Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
+uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].Port='22'
+uci set dropbear.@dropbear[0].PasswordAuth='on'
+uci set dropbear.@dropbear[0].RootPasswordAuth='on'
+
 # 7) Keepalived (VRRP sincronizado entre LAN y WAN sobre el enlace dedicado mgmt0 MGT)
 cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
@@ -533,12 +571,14 @@ vrrp_instance VI_WAN {
 EOF
 
 # 8) Guardar, habilitar Keepalived y aplicar
-uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd
+uci commit network && uci commit dhcp && uci commit firewall && uci commit uhttpd && uci commit dropbear
 /etc/init.d/keepalived enable
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
 /etc/init.d/firewall restart
 /etc/init.d/uhttpd restart
+/etc/init.d/dropbear enable
+/etc/init.d/dropbear restart
 /etc/init.d/keepalived restart
 ```
 
@@ -630,6 +670,12 @@ uci set firewall.lan_to_wan.dest='wan'
 uci -q delete firewall.allow_wan_http
 uci set uhttpd.main.redirect_https='0'
 
+# Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
+uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].Port='22'
+uci set dropbear.@dropbear[0].PasswordAuth='on'
+uci set dropbear.@dropbear[0].RootPasswordAuth='on'
+
 # 6) Configurar mwan3 (Failover: wan primaria -> wan2 respaldo; deshabilitar pbr para evitar conflictos)
 /etc/init.d/pbr stop 2>/dev/null || true
 /etc/init.d/pbr disable 2>/dev/null || true
@@ -670,12 +716,14 @@ uci set mwan3.default_rule_v4.family='ipv4'
 uci set mwan3.default_rule_v4.use_policy='wan_failover'
 
 # 7) Guardar y aplicar
-uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3 && uci commit uhttpd
+uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3 && uci commit uhttpd && uci commit dropbear
 /etc/init.d/mwan3 enable
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
 /etc/init.d/firewall restart
 /etc/init.d/uhttpd restart
+/etc/init.d/dropbear enable
+/etc/init.d/dropbear restart
 /etc/init.d/mwan3 restart
 ```
 
@@ -808,6 +856,12 @@ uci set firewall.allow_vrrp_wan.target='ACCEPT'
 
 uci set uhttpd.main.redirect_https='0'
 
+# Habilitar SSH (puerto 22) solo en br-lan (interfaz lan)
+uci set dropbear.@dropbear[0].Interface='lan'
+uci set dropbear.@dropbear[0].Port='22'
+uci set dropbear.@dropbear[0].PasswordAuth='on'
+uci set dropbear.@dropbear[0].RootPasswordAuth='on'
+
 # 7) mwan3 (Failover wan -> wan2; deshabilitar pbr para evitar conflictos)
 /etc/init.d/pbr stop 2>/dev/null || true
 /etc/init.d/pbr disable 2>/dev/null || true
@@ -916,13 +970,15 @@ vrrp_instance VI_WAN2 {
 EOF
 
 # 9) Guardar, habilitar servicios y aplicar
-uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3 && uci commit uhttpd
+uci commit network && uci commit dhcp && uci commit firewall && uci commit mwan3 && uci commit uhttpd && uci commit dropbear
 /etc/init.d/mwan3 enable
 /etc/init.d/keepalived enable
 /etc/init.d/network restart
 /etc/init.d/dnsmasq restart
 /etc/init.d/firewall restart
 /etc/init.d/uhttpd restart
+/etc/init.d/dropbear enable
+/etc/init.d/dropbear restart
 /etc/init.d/mwan3 restart
 /etc/init.d/keepalived restart
 ```
