@@ -87,16 +87,16 @@ Verbatim SSH output from the live appliance proving `Palo Alto Networks PA-200` 
 
 ### Option A — Use Prebuilt Release Binaries (Fastest)
 
-1. Download the release files (`openwrt-octeon-generic-paloalto_pa200-vmlinux.elf` and `openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz`) from [GitHub Releases](https://github.com/ph7ti/port_openwrt_to_pa200/releases) into `./release/`.
-2. Connect a **spare 2.5" SATA SSD** to your Linux PC via SATA or a SATA-to-USB adapter and identify its device name (`lsblk`).
-3. Flash the SSD (the script will ask how much RAM is installed — press **Enter** for the stock **4 GB** default, or choose **8 GB** / **auto**):
+1. Connect a **spare 2.5" SATA SSD** to your Linux PC via SATA or a SATA-to-USB adapter and identify its device name (`lsblk`).
+2. Run the flash script — it **automatically downloads and SHA-256 verifies** the latest [GitHub Release](https://github.com/ph7ti/port_openwrt_to_pa200/releases) (`openwrt-octeon-generic-paloalto_pa200-ext4-sysupgrade.tar.gz`) into `./release/` and prompts for installed RAM (press **Enter** for the stock **4 GB** default, or choose **8 GB** / **auto**):
    ```bash
    sudo ./scripts/flash_pa200_ssd.sh /dev/sdX
-   # Non-interactive examples:
+   # Non-interactive / specific release examples:
    # sudo ./scripts/flash_pa200_ssd.sh /dev/sdX --ram 4
-   # sudo ./scripts/flash_pa200_ssd.sh /dev/sdX --ram 8
+   # sudo ./scripts/flash_pa200_ssd.sh /dev/sdX --ram 8 --version v5.4.0
    ```
-4. Install the SSD inside the PA-200, power it on, and connect to **`http://192.168.1.1`** (LuCI) or `ssh root@192.168.1.1` on ports **`MGMT`**, **`lan1`**, **`lan2`**, or **`lan3`**.
+   *(For no-disassembly USB/TFTP provisioning, `./scripts/prepare_pa200_usb.sh` also auto-downloads the latest release and populates `/pa200-install/` and `/pa200-update/`.)*
+3. Install the SSD inside the PA-200, power it on, and connect to **`https://192.168.1.1`** (LuCI) or `ssh root@192.168.1.1` on ports **`MGMT`**, **`lan1`**, **`lan2`**, or **`lan3`**.
 
 ### Option B — Build & Customize from Source
 

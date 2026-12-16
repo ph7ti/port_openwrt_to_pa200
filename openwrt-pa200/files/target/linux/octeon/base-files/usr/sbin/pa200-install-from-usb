@@ -207,43 +207,62 @@ KERNEL_CMDLINE="-console=ttyS0,9600n8 root=/dev/sda2 rootfstype=ext4,ext3,ext2 r
 
 # Locate source binaries (USB or HTTP)
 SRC_DIR=""
+IMAGE_MODE=""
+ASSET_SYSUPGRADE="openwrt-octeon-generic-paloalto_pa200-ext4-sysupgrade.tar.gz"
+ASSET_KERNEL="openwrt-octeon-generic-paloalto_pa200-vmlinux.elf"
+ASSET_ROOTFS="openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
+ASSET_INITRAMFS="openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin"
+
 if [ -n "$HTTP_URL" ]; then
 	TMP_DL="/tmp/pa200_http_dl"
 	mkdir -p "$TMP_DL"
 	BASE_URL="${HTTP_URL%/}"
 	echo "=== Downloading PA-200 release binaries from $BASE_URL ==="
-	curl -fSL "$BASE_URL/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf" -o "$TMP_DL/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf"
-	curl -fSL "$BASE_URL/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz" -o "$TMP_DL/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
-	curl -fSL "$BASE_URL/openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin" -o "$TMP_DL/openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin" 2>/dev/null || true
 	curl -fSL "$BASE_URL/SHA256SUMS" -o "$TMP_DL/SHA256SUMS" 2>/dev/null || true
+	if curl -fSL "$BASE_URL/$ASSET_SYSUPGRADE" -o "$TMP_DL/$ASSET_SYSUPGRADE" 2>/dev/null; then
+		IMAGE_MODE="sysupgrade"
+	else
+		rm -f "$TMP_DL/$ASSET_SYSUPGRADE"
+		curl -fSL "$BASE_URL/$ASSET_KERNEL" -o "$TMP_DL/$ASSET_KERNEL"
+		curl -fSL "$BASE_URL/$ASSET_ROOTFS" -o "$TMP_DL/$ASSET_ROOTFS"
+		IMAGE_MODE="legacy"
+	fi
+	curl -fSL "$BASE_URL/$ASSET_INITRAMFS" -o "$TMP_DL/$ASSET_INITRAMFS" 2>/dev/null || true
 	SRC_DIR="$TMP_DL"
 else
 	for d in "$MNT_USB/pa200-install" "$MNT_USB/pa200-update" "$MNT_USB"; do
-		if [ -f "$d/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf" ] && [ -f "$d/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz" ]; then
+		if [ -f "$d/$ASSET_SYSUPGRADE" ]; then
 			SRC_DIR="$d"
+			IMAGE_MODE="sysupgrade"
+			break
+		elif [ -f "$d/$ASSET_KERNEL" ] && [ -f "$d/$ASSET_ROOTFS" ]; then
+			SRC_DIR="$d"
+			IMAGE_MODE="legacy"
 			break
 		fi
 	done
 fi
 
 if [ -z "$SRC_DIR" ]; then
-	echo "ERROR: Required files not found on USB (/pa200-install/ or root):"
-	echo "  - openwrt-octeon-generic-paloalto_pa200-vmlinux.elf"
-	echo "  - openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
+	echo "ERROR: Required files not found on USB (/pa200-install/, /pa200-update/, or root):"
+	echo "  - $ASSET_SYSUPGRADE (recommended)"
+	echo "  or legacy pair:"
+	echo "  - $ASSET_KERNEL + $ASSET_ROOTFS"
 	exit 1
 fi
 
-KERNEL_ELF="$SRC_DIR/openwrt-octeon-generic-paloalto_pa200-vmlinux.elf"
-ROOTFS_TGZ="$SRC_DIR/openwrt-octeon-generic-paloalto_pa200-rootfs.tar.gz"
-INITRAMFS_ELF="$SRC_DIR/openwrt-octeon-generic-paloalto_pa200-initramfs-kernel.bin"
+SYSUPGRADE_TGZ="$SRC_DIR/$ASSET_SYSUPGRADE"
+KERNEL_ELF="$SRC_DIR/$ASSET_KERNEL"
+ROOTFS_TGZ="$SRC_DIR/$ASSET_ROOTFS"
+INITRAMFS_ELF="$SRC_DIR/$ASSET_INITRAMFS"
 
 # Verify SHA256SUMS if present
 if [ -f "$SRC_DIR/SHA256SUMS" ]; then
 	echo "Verifying SHA256 checksums..."
-	for f in "$KERNEL_ELF" "$ROOTFS_TGZ" "$INITRAMFS_ELF"; do
+	for f in "$SYSUPGRADE_TGZ" "$KERNEL_ELF" "$ROOTFS_TGZ" "$INITRAMFS_ELF"; do
 		[ -f "$f" ] || continue
 		bn="$(basename "$f")"
-		expected="$(awk -v fn="$bn" '$2 == fn {print $1}' "$SRC_DIR/SHA256SUMS")"
+		expected="$(awk -v fn="$bn" '$2 == fn || $2 == ("*" fn) {print $1; exit}' "$SRC_DIR/SHA256SUMS")"
 		[ -n "$expected" ] || continue
 		actual="$(sha256sum "$f" | awk '{print $1}')"
 		if [ "$expected" != "$actual" ]; then
@@ -308,9 +327,11 @@ EOF
 sleep 2
 
 echo ""
-echo "=== [2/4] Formatting /dev/sda1 (classic ext3 boot) and /dev/sda2 (ext4 openwrt) ==="
+echo "=== [2/4] Formatting /dev/sda1 (classic ext3 boot) and preparing /dev/sda2 (ext4 openwrt) ==="
 mkfs.ext3 -F -m 0 -b 4096 -I 128 -O ^extent,^64bit,^metadata_csum -L boot "${TARGET_DISK}1"
-mkfs.ext4 -F -L openwrt "${TARGET_DISK}2"
+if [ "$IMAGE_MODE" = "legacy" ]; then
+	mkfs.ext4 -F -L openwrt "${TARGET_DISK}2"
+fi
 
 echo ""
 echo "=== [3/4] Writing kernel & rootfs ==="
@@ -320,9 +341,27 @@ mkdir -p "$MNT_BOOT" "$MNT_ROOT"
 
 mount -t ext3 "${TARGET_DISK}1" "$MNT_BOOT"
 mkdir -p "$MNT_BOOT/boot"
-cp "$KERNEL_ELF" "$MNT_BOOT/boot/vmlinux.oct2-mp"
-/usr/sbin/pa200-patch-cmdline "$MNT_BOOT/boot/vmlinux.oct2-mp" "$KERNEL_CMDLINE"
-chmod 755 "$MNT_BOOT/boot/vmlinux.oct2-mp"
+
+if [ "$IMAGE_MODE" = "sysupgrade" ]; then
+	TAR_DIR="$(tar -tzf "$SYSUPGRADE_TGZ" | head -n 1 | cut -d/ -f1)"
+	echo "Extracting kernel & ext4 rootfs from $(basename "$SYSUPGRADE_TGZ") (${TAR_DIR})..."
+	tar -xzOf "$SYSUPGRADE_TGZ" "${TAR_DIR}/kernel" > "$MNT_BOOT/boot/vmlinux.oct2-mp"
+	/usr/sbin/pa200-patch-cmdline "$MNT_BOOT/boot/vmlinux.oct2-mp" "$KERNEL_CMDLINE"
+	chmod 755 "$MNT_BOOT/boot/vmlinux.oct2-mp"
+
+	tar -xzOf "$SYSUPGRADE_TGZ" "${TAR_DIR}/root" | dd of="${TARGET_DISK}2" bs=4M conv=fsync
+	sync
+	e2fsck -fy "${TARGET_DISK}2" || [ $? -eq 1 ]
+	resize2fs "${TARGET_DISK}2"
+	mount -t ext4 "${TARGET_DISK}2" "$MNT_ROOT"
+else
+	cp "$KERNEL_ELF" "$MNT_BOOT/boot/vmlinux.oct2-mp"
+	/usr/sbin/pa200-patch-cmdline "$MNT_BOOT/boot/vmlinux.oct2-mp" "$KERNEL_CMDLINE"
+	chmod 755 "$MNT_BOOT/boot/vmlinux.oct2-mp"
+
+	mount -t ext4 "${TARGET_DISK}2" "$MNT_ROOT"
+	tar -xzpf "$ROOTFS_TGZ" -C "$MNT_ROOT"
+fi
 
 if [ -f "$INITRAMFS_ELF" ]; then
 	INITRAMFS_KB="$(du -k "$INITRAMFS_ELF" | awk '{print $1}')"
@@ -336,8 +375,6 @@ if [ -f "$INITRAMFS_ELF" ]; then
 	fi
 fi
 
-mount -t ext4 "${TARGET_DISK}2" "$MNT_ROOT"
-tar -xzpf "$ROOTFS_TGZ" -C "$MNT_ROOT"
 mkdir -p "$MNT_ROOT/boot"
 [ -e "$MNT_ROOT/sbin/init_single_core" ] || ln -s /sbin/init "$MNT_ROOT/sbin/init_single_core"
 
